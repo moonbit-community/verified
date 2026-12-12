@@ -1,0 +1,23 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbit-community/verified/hashmap"
+
+// Values
+
+// Errors
+
+// Types and methods
+pub enum HashMap[V] {
+  Empty
+  Branch(Int32, HashMap[V], HashMap[V])
+  Bucket(Int32, V, HashMap[V])
+}
+pub fn[V] HashMap::contains(Self[V], Int32) -> Bool
+pub fn[V] HashMap::empty() -> Self[V]
+pub fn[V] HashMap::get(Self[V], Int32) -> V?
+pub fn[V] HashMap::insert(Self[V], Int32, V) -> Self[V]
+pub fn[V] HashMap::remove(Self[V], Int32) -> Self[V]
+pub fn[V] HashMap::singleton(Int32, V) -> Self[V]
+
+// Type aliases
+
+// Traits
