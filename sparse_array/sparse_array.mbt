@@ -5,10 +5,11 @@ using @fmap {type Fmap}
 using @fset {type Fset}
 
 ///|
+#derive(Eq)
 pub struct SparseArray[T] {
   bitmap : UInt32
   data : FixedArray[T]
-} derive(Eq)
+}
 
 ///|
 #deprecated
@@ -69,6 +70,8 @@ pub fn[T] empty() -> SparseArray[T] {
 }
 
 ///|
+// Runtime builds omit the proof model that requires Eq for stored values.
+#warnings("-unused_trait_bound")
 pub fn[T : Eq] singleton(
   idx : Int32,
   value : T,
@@ -96,6 +99,7 @@ pub fn[T : Eq] singleton(
 }
 
 ///|
+#warnings("-unused_trait_bound")
 pub fn[T : Eq] SparseArray::get(
   self : SparseArray[T],
   idx : Int32,
@@ -112,6 +116,7 @@ pub fn[T : Eq] SparseArray::get(
 }
 
 ///|
+#warnings("-unused_trait_bound")
 fn[T : Eq] prove_add_post(
   sa : SparseArray[T],
   idx : Int32,
@@ -218,6 +223,7 @@ pub fn[T : Eq] SparseArray::add(
 }
 
 ///|
+#warnings("-unused_trait_bound")
 pub fn[T : Eq] SparseArray::replace(
   self : SparseArray[T],
   idx : Int32,
@@ -268,6 +274,7 @@ pub fn[T : Eq] SparseArray::replace(
 }
 
 ///|
+#warnings("-unused_trait_bound")
 fn[T : Eq] prove_remove_post(
   sa : SparseArray[T],
   idx : Int32,
@@ -372,6 +379,7 @@ pub fn[T : Eq] SparseArray::remove(
 }
 
 ///|
+#warnings("-unused_trait_bound")
 pub fn[T : Eq] SparseArray::length(
   self : SparseArray[T],
 ) -> Int32 where {

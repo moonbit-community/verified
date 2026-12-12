@@ -2,21 +2,23 @@
 using @seq {type Seq}
 
 ///|
+#derive(Debug)
 pub enum List[T] {
   Nil
   Cons(T, List[T])
-} derive(Debug)
+}
 
 ///|
 #deprecated
 pub extend List with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 pub struct Queue[T] {
   front : List[T]
   rear : List[T]
   len : Int32
-} derive(Debug)
+}
 
 ///|
 #deprecated
@@ -136,6 +138,8 @@ pub fn[T] push_back(
 }
 
 ///|
+// The peek and pop contracts use Eq to check the returned element.
+#warnings("-unused_trait_bound")
 pub fn[T : Eq] peek(
   q : Queue[T],
 ) -> T? where {
@@ -149,6 +153,7 @@ pub fn[T : Eq] peek(
 }
 
 ///|
+#warnings("-unused_trait_bound")
 pub fn[T : Eq] pop_front(
   q : Queue[T],
 ) -> (T, Queue[T])? where {

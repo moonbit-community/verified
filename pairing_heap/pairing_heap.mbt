@@ -3,10 +3,11 @@
 /// size. The child list invariant is the important part: every child must be a
 /// valid non-empty heap, so the root of each child can participate in later
 /// pairwise merges.
+#derive(Debug)
 pub enum Heap[T] {
   Empty
   Node(T, ChildList[T], Int32)
-} derive(Debug)
+}
 
 ///|
 #deprecated
@@ -15,10 +16,11 @@ pub extend Heap with @debug.Debug::{to_repr}
 ///|
 /// The child list is just the forest hanging off the root, but its invariant
 /// is stronger than a plain list: each entry must itself be a non-empty heap.
+#derive(Debug)
 pub enum ChildList[T] {
   Nil
   Cons(Heap[T], ChildList[T])
-} derive(Debug)
+}
 
 ///|
 #deprecated
@@ -27,6 +29,8 @@ pub extend ChildList with @debug.Debug::{to_repr}
 ///|
 /// The empty heap is valid immediately; the invariant has nothing to check in
 /// the `Empty` case.
+// Runtime builds omit the heap order contracts that require Compare.
+#warnings("-unused_trait_bound")
 pub fn[T : Compare] empty() -> Heap[T] where {
   proof_ensure: result => heap_inv(result),
 } {
@@ -46,6 +50,7 @@ pub fn[T] size(h : Heap[T]) -> Int32 {
 ///|
 /// A singleton heap is the atomic proof case: one root, no children, and size
 /// exactly one.
+#warnings("-unused_trait_bound")
 fn[T : Compare] singleton(
   value : T,
 ) -> Heap[T] where {
@@ -137,6 +142,7 @@ pub fn[T : Compare] insert(
 /// The minimum is the root value when the heap is non-empty. The proof first
 /// rules out the empty case via the root-count fact, then returns that cached
 /// root.
+#warnings("-unused_trait_bound")
 pub fn[T : Compare] find_min(
   h : Heap[T],
 ) -> T? where {
