@@ -1,0 +1,203 @@
+///|
+fn[T] size(q : PriorityQueue[T]) -> Int {
+  match q {
+    Empty => 0
+    Node(_x, l, r, _n, _h, _f) => 1 + size(l) + size(r)
+  }
+}
+
+///|
+fn[T : Compare] hit(x : T, y : T) -> Int {
+  if x == y { 1 } else { 0 }
+}
+
+///|
+fn[T : Compare] count(q : PriorityQueue[T], y : T) -> Int {
+  match q {
+    Empty => 0
+    Node(x, l, r, _n, _h, _f) => hit(x, y) + count(l, y) + count(r, y)
+  }
+}
+
+///|
+predicate[T : Compare] below(q : PriorityQueue[T], cap : T) {
+  match q {
+    Empty => true
+    Node(x, _l, _r, _n, _h, _f) => x <= cap
+  }
+}
+
+///|
+/// All levels except the last are full. The last level fills left to right.
+predicate[T] complete_pair(l : PriorityQueue[T], r : PriorityQueue[T]) {
+  (height(l) == height(r) && perfect(l)) ||
+  (height(l) == height(r) + 1 && perfect(r))
+}
+
+///|
+predicate[T] both_full(l : PriorityQueue[T], r : PriorityQueue[T]) {
+  height(l) == height(r) && perfect(l) && perfect(r)
+}
+
+///|
+predicate[T : Compare] heap_inv(q : PriorityQueue[T]) {
+  match q {
+    Empty => true
+    Node(x, l, r, n, h, full) =>
+      heap_inv(l) && heap_inv(r) &&
+      complete_pair(l, r) && below(l, x) && below(r, x) &&
+      n == 1 + size(l) + size(r) && h == 1 + height(l) &&
+      full == both_full(l, r)
+  }
+}
+
+///|
+lemma[T] size_nonnegative(q : PriorityQueue[T]) where {
+  proof_decrease: q,
+  proof_ensure: 0 <= size(q),
+} {
+  match q {
+    Empty => ()
+    Node(_x, l, r, _n, _h, _f) => {
+      size_nonnegative(l)
+      size_nonnegative(r)
+    }
+  }
+}
+
+///|
+lemma[T : Compare] count_nonnegative(q : PriorityQueue[T], y : T) where {
+  proof_decrease: q,
+  proof_ensure: 0 <= count(q, y),
+} {
+  match q {
+    Empty => ()
+    Node(_x, l, r, _n, _h, _f) => {
+      count_nonnegative(l, y)
+      count_nonnegative(r, y)
+    }
+  }
+}
+
+///|
+lemma[T : Compare] max_bound(q : PriorityQueue[T], cap : T, y : T) where {
+  proof_decrease: q,
+  proof_require: heap_inv(q),
+  proof_require: below(q, cap),
+  proof_require: 0 < count(q, y),
+  proof_ensure: y <= cap,
+} {
+  match q {
+    Empty => ()
+    Node(x, l, r, _n, _h, _f) => {
+      if 0 < count(l, y) { max_bound(l, x, y) }
+      if 0 < count(r, y) { max_bound(r, x, y) }
+    }
+  }
+}
+
+///|
+predicate[T : Compare] peek_post(q : PriorityQueue[T], res : Option[T]) {
+  match res {
+    None => size(q) == 0
+    Some(x) => 0 < count(q, x) && (∀ y : T, 0 < count(q, y) → y <= x)
+  }
+}
+
+///|
+predicate[T : Compare] link_post(x : T, l : PriorityQueue[T], r : PriorityQueue[T], res : PriorityQueue[T]) {
+  heap_inv(res) &&
+  size(res) == 1 + size(l) + size(r) &&
+  height(res) == 1 + height(l) &&
+  perfect(res) == both_full(l, r) &&
+  has_root(res, x) &&
+  (∀ y : T, count(res, y) == hit(x, y) + count(l, y) + count(r, y))
+}
+
+///|
+predicate[T : Compare] fits(q : PriorityQueue[T], x : T, y : T) {
+  below(q, y) && x <= y
+}
+
+///|
+fn[T] next_height(q : PriorityQueue[T]) -> Int {
+  if perfect(q) { height(q) + 1 } else { height(q) }
+}
+
+///|
+predicate[T : Compare] push_post(q : PriorityQueue[T], x : T, res : PriorityQueue[T]) {
+  heap_inv(res) && size(res) == size(q) + 1 &&
+  height(res) == next_height(q) &&
+  (∀ y : T, below(res, y) == fits(q, x, y)) &&
+  (∀ y : T, count(res, y) == count(q, y) + hit(x, y))
+}
+
+///|
+predicate[T : Compare] has_root(q : PriorityQueue[T], value : T) {
+  match q {
+    Empty => false
+    Node(x, _l, _r, _n, _h, _f) => x == value
+  }
+}
+
+///|
+lemma[T : Compare] height_bound(q : PriorityQueue[T]) where {
+  proof_decrease: q,
+  proof_require: heap_inv(q),
+  proof_ensure: 0 <= height(q),
+  proof_ensure: (0 == height(q)) == (0 == size(q)),
+} {
+  match q {
+    Empty => ()
+    Node(_x, l, _r, _n, _h, _f) => height_bound(l)
+  }
+}
+
+///|
+predicate[T : Compare] remove_last_post(
+  q : PriorityQueue[T],
+  result : (T, PriorityQueue[T]),
+) {
+  match result {
+    (last, res) =>
+      heap_inv(res) && size(q) == size(res) + 1 &&
+      height(q) == next_height(res) &&
+      (∀ y : T, count(q, y) == count(res, y) + hit(last, y)) &&
+      match q {
+        Empty => false
+        Node(x, _l, _r, _n, _h, _f) =>
+          if size(res) == 0 { last == x } else { has_root(res, x) }
+      }
+  }
+}
+
+///|
+/// Sifting replaces exactly one occurrence of the old root while preserving
+/// the shape and all upper bounds shared by the input and replacement.
+predicate[T : Compare] sift_post(
+  q : PriorityQueue[T], value : T, result : PriorityQueue[T],
+) {
+  heap_inv(result) && height(q) == height(result) &&
+  size(q) == size(result) && perfect(q) == perfect(result) &&
+  (∀ y : T, fits(q, value, y) → below(result, y)) &&
+  match q {
+    Empty => false
+    Node(x, _l, _r, _n, _h, _f) =>
+      ∀ y : T, count(result, y) + hit(x, y) == count(q, y) + hit(value, y)
+  }
+}
+
+///|
+predicate[T : Compare] pop_post(q : PriorityQueue[T], result : Option[PriorityQueue[T]]) {
+  match result {
+    None => size(q) == 0
+    Some(rest) =>
+      heap_inv(rest) && size(q) == size(rest) + 1 &&
+      match q {
+        Empty => false
+        Node(x, _l, _r, _n, _h, _f) =>
+          peek_post(q, Some(x)) &&
+          (∀ y : T, count(q, y) == count(rest, y) + hit(x, y))
+      }
+  }
+}
