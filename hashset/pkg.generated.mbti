@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbit-community/verified/hashset"
+
+// Values
+
+// Errors
+
+// Types and methods
+pub enum HashSet {
+  Empty
+  Branch(Int32, HashSet, HashSet)
+  Bucket(Int32, HashSet)
+}
+pub fn HashSet::contains(Self, Int32) -> Bool
+pub fn HashSet::empty() -> Self
+pub fn HashSet::insert(Self, Int32) -> Self
+pub fn HashSet::remove(Self, Int32) -> Self
+
+// Type aliases
+
+// Traits

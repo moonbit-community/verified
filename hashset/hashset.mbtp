@@ -1,0 +1,51 @@
+///|
+fn model(t : HashSet) -> Fset[Int] {
+  match t {
+    Empty => @fset.fset_empty()
+    Bucket(k, rest) => model(rest).add(k)
+    Branch(_, child, rest) => model(child).union(model(rest))
+  }
+}
+
+///|
+predicate routed(t : HashSet, depth : Int, digit : Int) {
+  ∀ k : Int, model(t).mem(k) → slot(k, depth) == digit
+}
+
+///|
+predicate excludes(t : HashSet, depth : Int, digit : Int) {
+  ∀ k : Int, model(t).mem(k) → slot(k, depth) != digit
+}
+
+///|
+predicate non_empty(t : HashSet) {
+  match t {
+    Empty => false
+    Bucket(_k, _rest) => true
+    Branch(_idx, _child, _rest) => true
+  }
+}
+
+///|
+predicate valid(t : HashSet, depth : Int) {
+  0 <= depth && depth <= 6 &&
+  match t {
+    Empty => true
+    Bucket(k, rest) =>
+      depth == 6 && valid(rest, depth) && !model(rest).mem(k)
+    Branch(idx, child, rest) =>
+      depth < 6 && 0 <= idx && idx < 32 &&
+      non_empty(child) && valid(child, depth + 1) && valid(rest, depth) &&
+      routed(child, depth, idx) && excludes(rest, depth, idx)
+  }
+}
+
+///|
+predicate inserted(t : HashSet, key : Int, depth : Int, result : HashSet) {
+  non_empty(result) && valid(result, depth) && model(result) == model(t).add(key)
+}
+
+///|
+predicate removed(t : HashSet, key : Int, depth : Int, result : HashSet) {
+  valid(result, depth) && model(result) == model(t).remove(key)
+}
