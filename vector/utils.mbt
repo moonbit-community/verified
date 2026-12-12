@@ -67,12 +67,21 @@ fn shr_as_uint(x : Int32, y : Int32) -> Int32 {
 
 ///|
 fn radix_indexing(index : Int32, shift : Int32) -> Int32 {
-  shr_as_uint(index, shift) & bitmask
+  // Above the width of an index, every Int32 position lies in child zero.
+  if shift >= 32 {
+    0
+  } else {
+    shr_as_uint(index, shift) & bitmask
+  }
 }
 
 ///|
 fn radix_subindex(index : Int32, shift : Int32) -> Int32 {
-  index & ((1 << shift) - 1)
+  if shift >= 32 {
+    index
+  } else {
+    index & ((1 << shift) - 1)
+  }
 }
 
 ///|

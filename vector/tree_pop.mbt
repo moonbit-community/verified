@@ -4,6 +4,7 @@ fn[T] Tree::last_leaf_elements(
   shift : Int32,
 ) -> ReadOnlyArray[T] where {
   proof_axiomatized: true,
+  proof_require: valid_shift(shift),
   proof_require: tree_inv(self, root_level(shift)),
   proof_require: @mathint.int_model(0) <
   tree_model(self, root_level(shift)).length(),
@@ -23,6 +24,7 @@ fn[T] Tree::pop_rightmost_leaf(
   shift : Int32,
 ) -> Tree[T] where {
   proof_axiomatized: true,
+  proof_require: valid_shift(shift),
   proof_require: tree_inv(self, root_level(shift)),
   proof_require: @mathint.int_model(0) <
   tree_model(self, root_level(shift)).length(),
@@ -57,6 +59,7 @@ fn[T] Tree::shrink_top(
   shift : Int32,
 ) -> (Tree[T], Int32) where {
   proof_axiomatized: true,
+  proof_require: valid_shift(shift),
   proof_require: vector_tree_inv(self, root_level(shift)),
   proof_ensure: result => shrink_top_post(self, shift, result),
 } {

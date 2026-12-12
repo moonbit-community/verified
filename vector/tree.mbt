@@ -4,6 +4,7 @@ fn[T : Eq] Tree::get(
   index : Int32,
   shift : Int32,
 ) -> T where {
+  proof_require: valid_shift(shift),
   proof_require: tree_inv(self, root_level(shift)),
   proof_require: tree_valid_index_model(self, shift, index),
   proof_ensure: result => tree_get_post(self, shift, index, result),
@@ -25,6 +26,7 @@ fn[T : Eq] Tree::get_node(
 ) -> T where {
   proof_axiomatized: true,
   proof_require: internal_node(self),
+  proof_require: valid_shift(shift),
   proof_require: tree_inv(self, root_level(shift)),
   proof_require: tree_valid_index_model(self, shift, index),
   proof_ensure: result => tree_get_post(self, shift, index, result),
@@ -56,6 +58,7 @@ fn[T] Tree::set(
   value : T,
 ) -> Tree[T] where {
   proof_axiomatized: true,
+  proof_require: valid_shift(shift),
   proof_require: tree_inv(self, root_level(shift)),
   proof_require: tree_valid_index_model(self, shift, index),
   proof_ensure: result => tree_set_post(self, shift, index, value, result),
@@ -80,7 +83,7 @@ fn[T] Tree::set(
     }
     Node(children, None) => {
       let branch_index = radix_indexing(index, shift)
-      let sub_index = index & ((1 << shift) - 1)
+      let sub_index = radix_subindex(index, shift)
       Node(
         immutable_set(
           children,
@@ -126,7 +129,8 @@ fn[T] push_sizes_last(
       Some(immutable_push(values, values[values.length() - 1] + delta))
     None => {
       let previous = children[children.length() - 2]
-      if previous.size(child_shift) == branching_factor << child_shift {
+      if child_shift < 30 &&
+        previous.size(child_shift) == branching_factor << child_shift {
         None
       } else {
         compute_sizes(children, child_shift)
@@ -142,6 +146,7 @@ fn[T] Tree::append_right_leaf(
   leaf : ReadOnlyArray[T],
 ) -> (Tree[T], Int32) where {
   proof_axiomatized: true,
+  proof_require: valid_shift(shift),
   proof_require: tree_inv(self, root_level(shift)),
   proof_require: @mathint.int_model(0) < @readonlyarray.model(leaf).length(),
   proof_require: @readonlyarray.model(leaf).length() <= @mathint.int_model(32),

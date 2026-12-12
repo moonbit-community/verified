@@ -3,6 +3,13 @@
 fn[T] readonly_tree_model(self : ReadOnlyArray[Tree[T]]) -> Seq[Tree[T]] = "model"
 
 ///|
+/// A level consumes exactly five bits. Dividing an arbitrary shift by five
+/// would otherwise give the same model to different runtime layouts.
+predicate valid_shift(shift : Int) {
+  0 <= shift && shift % 5 == 0
+}
+
+///|
 fn root_level(shift : Int) -> Int {
   if shift <= 0 {
     0
@@ -110,7 +117,7 @@ fn[T] vector_tree_model(self : Tree[T], level : Int) -> Seq[T] {
 
 ///|
 predicate[T] vector_inv(self : Vector[T]) {
-  0 <= self.shift &&
+  valid_shift(self.shift) &&
   vector_tree_inv(self.tree, root_level(self.shift)) &&
   @readonlyarray.model(self.tail).length() <= @mathint.int_model(32) &&
   vector_tree_model(self.tree, root_level(self.shift)).length() ==
@@ -243,7 +250,7 @@ predicate[T] append_right_leaf_post(
       tree_inv(self, root_level(shift)) &&
       @mathint.int_model(0) < @readonlyarray.model(leaf).length() &&
       @readonlyarray.model(leaf).length() <= @mathint.int_model(32) &&
-      0 <= new_shift &&
+      valid_shift(new_shift) &&
       tree_inv(new_tree, root_level(new_shift)) &&
       vector_tree_inv(new_tree, root_level(new_shift)) &&
       tree_model(new_tree, root_level(new_shift)) ==
@@ -326,7 +333,7 @@ predicate[T] shrink_top_post(
   match result {
     (new_tree, new_shift) =>
       vector_tree_inv(self, root_level(shift)) &&
-      0 <= new_shift &&
+      valid_shift(new_shift) &&
       vector_tree_inv(new_tree, root_level(new_shift)) &&
       vector_tree_model(new_tree, root_level(new_shift)) ==
         vector_tree_model(self, root_level(shift))

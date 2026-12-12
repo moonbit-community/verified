@@ -44,3 +44,14 @@ test "short right edge becomes an interior child on append" {
     }
   }
 }
+
+///|
+test "a unary path taller than an Int32 uses the entire index" {
+  // At shift 35 every valid Int32 index fits in the first child. A hardware
+  // shift masks 35 to 3 and would select a nonexistent second child at 8.
+  let leaf = ReadOnlyArray::makei(32, i => i)
+  let tree = new_branch_left(leaf, 35)
+  let edited = tree.set(8, 35, -1)
+  assert_eq(edited.get(8, 35), -1)
+  assert_eq(tree.get(8, 35), 8)
+}
