@@ -8,9 +8,6 @@ let num_bits = 5
 let branching_factor : Int32 = 1 << num_bits
 
 ///|
-let bitmask : Int32 = branching_factor - 1
-
-///|
 const LINEAR_THRESHOLD : Int32 = 4
 
 ///|

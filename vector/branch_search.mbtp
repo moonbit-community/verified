@@ -1,0 +1,18 @@
+///|
+predicate search_input(sizes : ReadOnlyArray[Int], index : Int) {
+  0 < sizes.length() && sizes.length() <= 32 &&
+  0 <= index && index < sizes[sizes.length() - 1] &&
+  (∀ i : Int, ∀ j : Int,
+    0 <= i && i < j && j < sizes.length() → sizes[i] < sizes[j])
+}
+
+///|
+predicate scanned(sizes : ReadOnlyArray[Int], index : Int, lo : Int) {
+  0 <= lo && lo < sizes.length() &&
+  (∀ i : Int, 0 <= i && i < lo → sizes[i] <= index)
+}
+
+///|
+predicate correct_branch(sizes : ReadOnlyArray[Int], index : Int, result : Int) {
+  scanned(sizes, index, result) && index < sizes[result]
+}

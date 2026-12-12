@@ -9,7 +9,6 @@ fn[T] Tree::empty() -> Tree[T] where {
 fn[T] Tree::from_leaf(
   values : ReadOnlyArray[T],
 ) -> Tree[T] where {
-  proof_axiomatized: true,
   proof_require: @mathint.int_model(0) < @readonlyarray.model(values).length(),
   proof_require: @readonlyarray.model(values).length() <= @mathint.int_model(32),
   proof_ensure: result => leaf_tree_post(values, result),
@@ -51,6 +50,10 @@ fn[T] compute_sizes(
     }
     sum
   })
+  // At shift 30 or higher a full child would exceed Int32 capacity.
+  if shift >= 30 {
+    return Some(sizes)
+  }
   let full_subtree_size = branching_factor << shift
   let all_full = for i = 0, ok = true; i < len; {
     continue i + 1, ok && children[i].size(shift) == full_subtree_size

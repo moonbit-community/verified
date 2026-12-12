@@ -1,0 +1,74 @@
+///|
+/// A same-length replacement keeps the size table. Only the final child
+/// may grow, shrink or disappear.
+predicate[T] editable(
+  t : Tree[T], level : Int, i : Int, replacement : Tree[T], change : WidthChange,
+) {
+  match t {
+    Node(children, _sizes) =>
+      0 <= i && i < children.length() &&
+      vector_tree_inv(replacement, level - 1) &&
+      match change {
+        Trim =>
+          i == children.length() - 1 &&
+          vector_tree_model(replacement, level - 1).length() <=
+            tree_model(children[i], level - 1).length()
+        SameWidth =>
+          tree_inv(replacement, level - 1) &&
+          tree_model(replacement, level - 1).length() ==
+            tree_model(children[i], level - 1).length()
+        Grow(delta) =>
+          i == children.length() - 1 &&
+          0 < delta && tree_inv(replacement, level - 1) &&
+          tree_model(replacement, level - 1).length() ==
+            tree_model(children[i], level - 1).length() + @mathint.int_model(delta)
+      }
+    _ => false
+  }
+}
+
+///|
+fn[T] splice(whole : Seq[T], start : @mathint.MathInt, part : Seq[T], fresh : Seq[T]) -> Seq[T] {
+  whole.sub(@mathint.int_model(0), start).append(fresh).append(
+    whole.tail(start + part.length()),
+  )
+}
+
+///|
+predicate[T] edited(
+  self : Tree[T], level : Int, i : Int, replacement : Tree[T], result : Tree[T],
+) {
+  vector_tree_inv(result, level) &&
+  (tree_inv(replacement, level - 1) → tree_inv(result, level)) &&
+  match self {
+    Node(children, sizes) =>
+      vector_tree_model(result, level) ==
+        splice(tree_model(self, level), offset(sizes, level, i),
+          tree_model(children[i], level - 1), vector_tree_model(replacement, level - 1))
+    _ => false
+  }
+}
+
+///|
+lemma[T] splice_set(
+  whole : Seq[T], start : @mathint.MathInt, part : Seq[T], k : @mathint.MathInt, value : T,
+) where {
+  proof_require: segment(whole, start, part),
+  proof_require: @mathint.int_model(0) <= k,
+  proof_require: k < part.length(),
+  proof_ensure: splice(whole, start, part, part.set(k, value)) == whole.set(start + k, value),
+} {
+}
+
+///|
+lemma[T] splice_prefix(
+  whole : Seq[T], start : @mathint.MathInt, part : Seq[T], n : @mathint.MathInt,
+) where {
+  proof_require: suffix(whole, part),
+  proof_require: start + part.length() == whole.length(),
+  proof_require: @mathint.int_model(0) <= n,
+  proof_require: n <= part.length(),
+  proof_ensure: splice(whole, start, part, part.sub(@mathint.int_model(0), n)) ==
+    whole.sub(@mathint.int_model(0), start + n),
+} {
+}

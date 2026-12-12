@@ -3,6 +3,13 @@
 fn[T] readonly_tree_model(self : ReadOnlyArray[Tree[T]]) -> Seq[Tree[T]] = "model"
 
 ///|
+/// A level consumes exactly five bits. Dividing an arbitrary shift by five
+/// would otherwise give the same model to different runtime layouts.
+predicate valid_shift(shift : Int) {
+  0 <= shift && shift % 5 == 0
+}
+
+///|
 fn root_level(shift : Int) -> Int {
   if shift <= 0 {
     0
@@ -18,7 +25,7 @@ fn root_level(shift : Int) -> Int {
 ///
 /// We assign 33 "points" to each remaining tree level and 1 point to each
 /// remaining sibling in a forest. The constant 33 is deliberate: a node has at
-/// most 32 children, so descending from `tree_model(..., level)` to
+/// most 32 children, so descending from `subtree_model(..., level)` to
 /// `forest_model(children, level - 1)` still decreases:
 ///
 ///   33 * (level + 1) > 33 * level + length(children)
@@ -26,12 +33,10 @@ fn root_level(shift : Int) -> Int {
 /// because `length(children) <= 32`.
 ///
 /// The other recursive calls also decrease:
-/// - `forest_model(cs, level) -> tree_model(cs[0], level)` drops the sibling
+/// - `forest_model(cs, level) -> subtree_model(cs[0], level)` drops the sibling
 ///   count term `+ length(cs)`
 /// - `forest_model(cs, level) -> forest_model(cs[1..], level)` shortens the
 ///   forest by one sibling
-///
-/// The same measures are reused for `tree_inv` / `forest_inv`.
 fn tree_measure(level : Int) -> Int {
   if level < 0 {
     0
@@ -46,32 +51,11 @@ fn[T] forest_measure(level : Int, cs : Seq[Tree[T]]) -> Int {
 }
 
 ///|
-predicate[T] forest_inv(cs : Seq[Tree[T]], level : Int) where {
-  proof_decrease: forest_measure(level, cs),
-} {
-  if cs.length() == @mathint.int_model(0) {
-    true
-  } else {
-    tree_inv(cs.get(@mathint.int_model(0)), level) &&
-    forest_inv(cs.tail(@mathint.int_model(1)), level)
-  }
-}
-
-///|
-predicate[T] tree_inv(self : Tree[T], level : Int) where {
-  proof_decrease: tree_measure(level),
-} {
+fn[T] tree_model(self : Tree[T], level : Int) -> Seq[T] {
   match self {
-    Empty => true
-    Leaf(values) =>
-      level == 0 &&
-      @mathint.int_model(0) < @readonlyarray.model(values).length() &&
-      @readonlyarray.model(values).length() <= @mathint.int_model(32)
-    Node(children, _sizes) =>
-      level > 0 &&
-      @mathint.int_model(0) < readonly_tree_model(children).length() &&
-      readonly_tree_model(children).length() <= @mathint.int_model(32) &&
-      forest_inv(readonly_tree_model(children), level - 1)
+    Empty => Seq::empty()
+    Leaf(values) => @readonlyarray.model(values)
+    _ => subtree_model(self, level)
   }
 }
 
@@ -93,7 +77,7 @@ fn[T] vector_tree_model(self : Tree[T], level : Int) -> Seq[T] {
 
 ///|
 predicate[T] vector_inv(self : Vector[T]) {
-  0 <= self.shift &&
+  valid_shift(self.shift) &&
   vector_tree_inv(self.tree, root_level(self.shift)) &&
   @readonlyarray.model(self.tail).length() <= @mathint.int_model(32) &&
   vector_tree_model(self.tree, root_level(self.shift)).length() ==
@@ -108,14 +92,14 @@ fn[T] forest_model(cs : Seq[Tree[T]], level : Int) -> Seq[T] where {
   if cs.length() == @mathint.int_model(0) {
     Seq::empty()
   } else {
-    tree_model(cs.get(@mathint.int_model(0)), level).append(
+    subtree_model(cs.get(@mathint.int_model(0)), level).append(
       forest_model(cs.tail(@mathint.int_model(1)), level),
     )
   }
 }
 
 ///|
-fn[T] tree_model(self : Tree[T], level : Int) -> Seq[T] where {
+fn[T] subtree_model(self : Tree[T], level : Int) -> Seq[T] where {
   proof_decrease: tree_measure(level),
 } {
   match self {
@@ -226,7 +210,7 @@ predicate[T] append_right_leaf_post(
       tree_inv(self, root_level(shift)) &&
       @mathint.int_model(0) < @readonlyarray.model(leaf).length() &&
       @readonlyarray.model(leaf).length() <= @mathint.int_model(32) &&
-      0 <= new_shift &&
+      valid_shift(new_shift) &&
       tree_inv(new_tree, root_level(new_shift)) &&
       vector_tree_inv(new_tree, root_level(new_shift)) &&
       tree_model(new_tree, root_level(new_shift)) ==
@@ -239,7 +223,7 @@ predicate[T] append_right_leaf_post(
 }
 
 ///|
-fn[T] tree_last_leaf_model(self : Tree[T], level : Int) -> Seq[T] where {
+fn[T] last_subtree_model(self : Tree[T], level : Int) -> Seq[T] where {
   proof_decrease: tree_measure(level),
 } {
   match self {
@@ -251,13 +235,21 @@ fn[T] tree_last_leaf_model(self : Tree[T], level : Int) -> Seq[T] where {
         @mathint.int_model(32) < readonly_tree_model(children).length() {
         Seq::empty()
       } else {
-        tree_last_leaf_model(
+        last_subtree_model(
           readonly_tree_model(children).get(
             readonly_tree_model(children).length() - @mathint.int_model(1),
           ),
           level - 1,
         )
       }
+  }
+}
+
+fn[T] tree_last_leaf_model(self : Tree[T], level : Int) -> Seq[T] {
+  match self {
+    Empty => Seq::empty()
+    Leaf(values) => @readonlyarray.model(values)
+    _ => last_subtree_model(self, level)
   }
 }
 
@@ -295,6 +287,7 @@ predicate[T] pop_rightmost_leaf_post(
 ) {
   tree_inv(self, root_level(shift)) &&
   @mathint.int_model(0) < tree_model(self, root_level(shift)).length() &&
+  suffix(tree_model(self, root_level(shift)), tree_last_leaf_model(self, root_level(shift))) &&
   vector_tree_inv(result, root_level(shift)) &&
   vector_tree_model(result, root_level(shift)) ==
     tree_without_last_leaf_model(self, root_level(shift))
@@ -309,7 +302,7 @@ predicate[T] shrink_top_post(
   match result {
     (new_tree, new_shift) =>
       vector_tree_inv(self, root_level(shift)) &&
-      0 <= new_shift &&
+      valid_shift(new_shift) &&
       vector_tree_inv(new_tree, root_level(new_shift)) &&
       vector_tree_model(new_tree, root_level(new_shift)) ==
         vector_tree_model(self, root_level(shift))

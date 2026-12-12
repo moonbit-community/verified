@@ -1,0 +1,123 @@
+///|
+/// A level above six spans every Int32 index in its first child.
+/// 32^7 is already a strict upper bound on the usable width.
+fn child_capacity(level : Int) -> @mathint.MathInt {
+  if level == 1 { @mathint.int_model(32) } else {
+    if level == 2 { @mathint.int_model(1024) } else {
+      if level == 3 { @mathint.int_model(32768) } else {
+        if level == 4 { @mathint.int_model(1048576) } else {
+          if level == 5 { @mathint.int_model(33554432) } else {
+            if level == 6 { @mathint.int_model(1073741824) } else {
+              @mathint.int_model(1073741824) * @mathint.int_model(32)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+///|
+predicate regular_slot_post(index : Int, level : Int, result : (Int, Int)) {
+  match result {
+    (i, local) =>
+      0 <= i && 0 <= local &&
+      @mathint.int_model(index) ==
+        @mathint.int_model(i) * child_capacity(level) + @mathint.int_model(local) &&
+      (level <= 6 → @mathint.int_model(local) < child_capacity(level)) &&
+      (level > 6 → i == 0)
+  }
+}
+
+///|
+fn offset(sizes : Option[ReadOnlyArray[Int]], level : Int, i : Int) -> @mathint.MathInt {
+  match sizes {
+    Some(table) => @mathint.int_model(child_start(table, i))
+    None => @mathint.int_model(i) * child_capacity(level)
+  }
+}
+
+///|
+predicate[T] segment(whole : Seq[T], start : @mathint.MathInt, part : Seq[T]) {
+  @mathint.int_model(0) <= start &&
+  start + part.length() <= whole.length() &&
+  whole.sub(start, start + part.length()) == part
+}
+
+///|
+/// Each child's sequence occupies its own interval in the flattened model.
+/// The last interval ends at the total length, even for a short last child.
+predicate[T] partition(
+  children : ReadOnlyArray[Tree[T]], sizes : Option[ReadOnlyArray[Int]],
+  level : Int, whole : Seq[T],
+) {
+  (∀ i : Int, 0 <= i && i < children.length() →
+    segment(whole, offset(sizes, level, i), tree_model(children[i], level - 1))) &&
+  whole.length() == offset(sizes, level, children.length() - 1) +
+    tree_model(children[children.length() - 1], level - 1).length()
+}
+
+///|
+predicate[T] internal_node(t : Tree[T]) {
+  match t {
+    Node(_children, _sizes) => true
+    _ => false
+  }
+}
+
+///|
+/// The selected child covers the requested index in the parent's sequence.
+predicate[T] located(
+  t : Tree[T], index : Int, shift : Int, route : (Int, Int),
+) {
+  match t {
+    Node(children, sizes) =>
+      match route {
+        (i, sub) =>
+          0 <= i && i < children.length() &&
+          5 <= shift && valid_shift(shift - 5) &&
+          root_level(shift - 5) == root_level(shift) - 1 &&
+          tree_inv(children[i], root_level(shift - 5)) &&
+          tree_valid_index_model(children[i], shift - 5, sub) &&
+          @mathint.int_model(index) ==
+            offset(sizes, root_level(shift), i) + @mathint.int_model(sub) &&
+          segment(tree_model(t, root_level(shift)),
+            offset(sizes, root_level(shift), i),
+            tree_model(children[i], root_level(shift - 5)))
+      }
+    _ => false
+  }
+}
+
+///|
+/// In a regular node, only the last child may be short. The node's
+/// capacity bounds the selected slot. For the last slot, the node's
+/// actual length bounds the index within that child.
+lemma[T] regular_child_bounds(
+  children : ReadOnlyArray[Tree[T]],
+  level : Int,
+  index : Int,
+  slot : Int,
+  within : Int,
+) where {
+  proof_require: tree_inv(Node(children, None), level),
+  proof_require: @mathint.int_model(index) < tree_model(Node(children, None), level).length(),
+  proof_require: regular_slot_post(index, level, (slot, within)),
+  proof_ensure: slot < children.length(),
+  proof_ensure: @mathint.int_model(within) < tree_model(children[slot], level - 1).length(),
+} {
+  proof_assert 0 < children.length()
+  proof_assert tree_model(children[children.length() - 1], level - 1).length() <=
+    child_capacity(level)
+  proof_assert tree_model(Node(children, None), level).length() <=
+    @mathint.int_model(children.length()) * child_capacity(level)
+  proof_assert @mathint.int_model(slot) * child_capacity(level) <= @mathint.int_model(index)
+  proof_assert slot < children.length()
+  if slot == children.length() - 1 {
+    proof_assert tree_model(Node(children, None), level).length() ==
+      @mathint.int_model(slot) * child_capacity(level) + tree_model(children[slot], level - 1).length()
+  } else {
+    proof_assert level <= 6
+    proof_assert tree_model(children[slot], level - 1).length() == child_capacity(level)
+  }
+}

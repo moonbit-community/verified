@@ -1,0 +1,130 @@
+///|
+/// The shape and sequence at one level. A unary internal node has exactly
+/// the contents of its only child.
+predicate[T] local_inv(self : Tree[T], level : Int) {
+  match self {
+    Empty => false
+    Leaf(values) => leaf_shape(values, level)
+    Node(children, sizes) =>
+      level > 0 && 0 < children.length() && children.length() <= 32 &&
+      node_layout(readonly_tree_model(children), sizes, level) &&
+      partition(children, sizes, level, tree_model(self, level)) &&
+      right_edge(self, level, children[children.length() - 1]) &&
+      (children.length() == 1 →
+        tree_model(self, level) == tree_model(children[0], level - 1))
+  }
+}
+
+///|
+predicate[T] check_path(self : Tree[T], level : Int, path : Path) {
+  match path {
+    Here => local_inv(self, level)
+    Step(i, rest) =>
+      match self {
+        Node(children, _sizes) =>
+          if 0 <= i && i < children.length() {
+            check_path(children[i], level - 1, rest)
+          } else {
+            true
+          }
+        _ => true
+      }
+  }
+}
+
+///|
+predicate[T] tree_inv(self : Tree[T], level : Int) {
+  local_inv(self, level) &&
+  (∀ path : Path, check_path(self, level, path))
+}
+
+///|
+predicate[T] valid_child(self : Tree[T], level : Int, i : Int) {
+  match self {
+    Node(children, _sizes) =>
+      if 0 <= i && i < children.length() {
+        tree_inv(children[i], level - 1)
+      } else {
+        true
+      }
+    _ => true
+  }
+}
+
+///|
+/// Prepending a step to each path transports the invariant to that child.
+lemma[T] child_path(
+  children : ReadOnlyArray[Tree[T]],
+  sizes : Option[ReadOnlyArray[Int]],
+  level : Int,
+  i : Int,
+  p : Path,
+) where {
+  proof_require: tree_inv(Node(children, sizes), level),
+  proof_require: 0 <= i,
+  proof_require: i < children.length(),
+  proof_ensure: check_path(children[i], level - 1, p),
+} {
+  proof_assert check_path(Node(children, sizes), level, Step(i, p))
+}
+
+///|
+lemma[T] child_invariant(
+  children : ReadOnlyArray[Tree[T]],
+  sizes : Option[ReadOnlyArray[Int]],
+  level : Int,
+  i : Int,
+) where {
+  proof_require: tree_inv(Node(children, sizes), level),
+  proof_require: 0 <= i,
+  proof_require: i < children.length(),
+  proof_ensure: tree_inv(children[i], level - 1),
+} {
+  proof_assert check_path(Node(children, sizes), level, Step(i, Here))
+  proof_assert local_inv(children[i], level - 1)
+  proof_assert ∀ p : Path, check_path(children[i], level - 1, p)
+}
+
+///|
+lemma[T] valid_children(self : Tree[T], level : Int, i : Int) where {
+  proof_require: tree_inv(self, level),
+  proof_ensure: valid_child(self, level, i),
+} {
+  match self {
+    Node(children, sizes) =>
+      if 0 <= i && i < children.length() {
+        child_invariant(children, sizes, level, i)
+      }
+    _ => ()
+  }
+}
+
+///|
+/// A final child's contents are the parent's suffix. Both paths end
+/// at the same leaf, regardless of the widths of their siblings.
+predicate[T] right_edge(self : Tree[T], level : Int, child : Tree[T]) {
+  suffix(tree_model(self, level), tree_model(child, level - 1)) &&
+  tree_last_leaf_model(self, level) == tree_last_leaf_model(child, level - 1)
+}
+
+///|
+predicate[T] suffix(whole : Seq[T], part : Seq[T]) {
+  @mathint.int_model(0) < part.length() &&
+  part.length() <= whole.length() &&
+  whole.sub(whole.length() - part.length(), whole.length()) == part
+}
+
+///|
+lemma[T] suffix_transitive(a : Seq[T], b : Seq[T], c : Seq[T]) where {
+  proof_require: suffix(a, b),
+  proof_require: suffix(b, c),
+  proof_ensure: suffix(a, c),
+} {
+}
+
+///|
+lemma[T] suffix_split(a : Seq[T], b : Seq[T]) where {
+  proof_require: suffix(a, b),
+  proof_ensure: a == a.sub(@mathint.int_model(0), a.length() - b.length()).append(b),
+} {
+}
