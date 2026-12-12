@@ -1,0 +1,45 @@
+///|
+predicate[T] copy_range(
+  source : ReadOnlyArray[T], start : Int, count : Int, patch : Option[(Int, T)],
+) {
+  0 <= start && 0 <= count &&
+  (∀ i : Int, 0 <= i && i < count → copy_index(source, start, patch, i))
+}
+
+///|
+#proof_import("seq.Seq")
+fn[T] tabulate(n : @mathint.MathInt, f : (@mathint.MathInt) -> T) -> Seq[T] = "create"
+
+///|
+predicate[T] copied(
+  source : ReadOnlyArray[T],
+  start : Int,
+  count : Int,
+  patch : Option[(Int, T)],
+  result : ReadOnlyArray[T],
+) {
+  @readonlyarray.model(result) ==
+    tabulate(@mathint.int_model(count), fn (i : @mathint.MathInt) {
+      copy_value(source, start, patch, i.to_int())
+    })
+}
+
+///|
+fn[T] copy_value(
+  source : ReadOnlyArray[T], start : Int, patch : Option[(Int, T)], i : Int,
+) -> T {
+  match patch {
+    Some((pos, value)) => if i == pos { value } else { source[start + i] }
+    None => source[start + i]
+  }
+}
+
+///|
+predicate[T] copy_index(
+  source : ReadOnlyArray[T], start : Int, patch : Option[(Int, T)], i : Int,
+) {
+  match patch {
+    Some((pos, _v)) => i == pos || start + i < source.length()
+    None => start + i < source.length()
+  }
+}

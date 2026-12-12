@@ -4,12 +4,11 @@ fn[T] immutable_set(
   i : Int32,
   v : T,
 ) -> ReadOnlyArray[T] where {
-  proof_axiomatized: true,
   proof_require: 0 <= i,
   proof_require: @mathint.int_model(i) < @readonlyarray.model(arr).length(),
   proof_ensure: result => immutable_set_post(arr, i, v, result),
 } {
-  ReadOnlyArray::makei(arr.length(), fn(j) { if j == i { v } else { arr[j] } })
+  copy_array(arr, 0, arr.length(), Some((i, v)))
 }
 
 ///|
@@ -17,11 +16,10 @@ fn[T] immutable_push(
   arr : ReadOnlyArray[T],
   value : T,
 ) -> ReadOnlyArray[T] where {
-  proof_axiomatized: true,
   proof_ensure: result => immutable_push_post(arr, value, result),
 } {
   let len = arr.length()
-  ReadOnlyArray::makei(len + 1, fn(i) { if i < len { arr[i] } else { value } })
+  copy_array(arr, 0, len + 1, Some((len, value)))
 }
 
 ///|
@@ -46,18 +44,12 @@ fn[T] immutable_slice(
   start : Int32,
   stop : Int32,
 ) -> ReadOnlyArray[T] where {
-  proof_axiomatized: true,
   proof_require: 0 <= start,
   proof_require: start <= stop,
   proof_require: @mathint.int_model(stop) <= @readonlyarray.model(arr).length(),
   proof_ensure: result => immutable_slice_post(arr, start, stop, result),
 } {
-  let len = stop - start
-  if len <= 0 {
-    []
-  } else {
-    ReadOnlyArray::makei(len, fn(i) { arr[start + i] })
-  }
+  copy_array(arr, start, stop - start, None)
 }
 
 ///|
