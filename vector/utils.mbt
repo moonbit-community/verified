@@ -8,7 +8,7 @@ fn[T] immutable_set(
   proof_require: @mathint.int_model(i) < @readonlyarray.model(arr).length(),
   proof_ensure: result => immutable_set_post(arr, i, v, result),
 } {
-  copy_array(arr, 0, arr.length(), Some((i, v)))
+  copy_array(arr, 0, arr.length(), Write(i, v))
 }
 
 ///|
@@ -19,23 +19,20 @@ fn[T] immutable_push(
   proof_ensure: result => immutable_push_post(arr, value, result),
 } {
   let len = arr.length()
-  copy_array(arr, 0, len + 1, Some((len, value)))
+  copy_array(arr, 0, len + 1, Write(len, value))
 }
 
 ///|
 fn[T] immutable_concat(
   left : ReadOnlyArray[T],
   right : ReadOnlyArray[T],
-) -> ReadOnlyArray[T] {
-  let left_len = left.length()
-  let right_len = right.length()
-  ReadOnlyArray::makei(left_len + right_len, fn(i) {
-    if i < left_len {
-      left[i]
-    } else {
-      right[i - left_len]
-    }
-  })
+) -> ReadOnlyArray[T] where {
+  proof_ensure: result => {
+    @readonlyarray.model(result) ==
+    @readonlyarray.model(left).append(@readonlyarray.model(right))
+  },
+} {
+  copy_array(left, 0, left.length() + right.length(), Extend(right))
 }
 
 ///|
@@ -49,7 +46,7 @@ fn[T] immutable_slice(
   proof_require: @mathint.int_model(stop) <= @readonlyarray.model(arr).length(),
   proof_ensure: result => immutable_slice_post(arr, start, stop, result),
 } {
-  copy_array(arr, start, stop - start, None)
+  copy_array(arr, start, stop - start, Keep)
 }
 
 ///|

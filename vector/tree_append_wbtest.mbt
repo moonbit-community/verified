@@ -55,3 +55,25 @@ test "a unary path taller than an Int32 uses the entire index" {
   assert_eq(edited.get(8, 35), -1)
   assert_eq(tree.get(8, 35), 8)
 }
+
+///|
+test "repeated partial appends update cached ends through root growth" {
+  let mut tree : Tree[Int32] = Leaf([0])
+  let mut shift = 0
+  let mut size = 1
+  for step in 0..<128 {
+    let n = 1 + (step * 17 + 31) % 32
+    let block = ReadOnlyArray::makei(n, i => size + i)
+    let (next, depth) = tree.append_right_leaf(shift, block)
+    assert_eq(tree.size(shift), size)
+    assert_eq(tree.get(size - 1, shift), size - 1)
+    size += n
+    assert_eq(next.size(depth), size)
+    for i in 0..<size {
+      assert_eq(next.get(i, depth), i)
+    }
+    tree = next
+    shift = depth
+  }
+  assert_true(shift >= 10)
+}

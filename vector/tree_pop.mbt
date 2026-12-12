@@ -66,8 +66,8 @@ fn[T] Tree::pop_rightmost_leaf(
         tree_model(self, root_level(shift)),
         tree_last_leaf_model(self, root_level(shift)),
       )
-      proof_assert editable(self, root_level(shift), i, fresh, true)
-      let result = self.replace_child(shift, i, fresh, true)
+      proof_assert editable(self, root_level(shift), i, fresh, Trim)
+      let result = self.replace_child(shift, i, fresh, Trim)
       proof_assert vector_tree_model(result, root_level(shift)) ==
         tree_without_last_leaf_model(self, root_level(shift))
       result

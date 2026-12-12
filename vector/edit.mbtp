@@ -1,22 +1,28 @@
 ///|
 /// A same-length replacement keeps the size table. Only the final child
-/// may shrink or disappear.
+/// may grow, shrink or disappear.
 predicate[T] editable(
-  t : Tree[T], level : Int, i : Int, replacement : Tree[T], resize : Bool,
+  t : Tree[T], level : Int, i : Int, replacement : Tree[T], change : WidthChange,
 ) {
   match t {
     Node(children, _sizes) =>
       0 <= i && i < children.length() &&
       vector_tree_inv(replacement, level - 1) &&
-      (if resize {
-        i == children.length() - 1 &&
-        vector_tree_model(replacement, level - 1).length() <=
-          tree_model(children[i], level - 1).length()
-      } else {
-        tree_inv(replacement, level - 1) &&
-        tree_model(replacement, level - 1).length() ==
-          tree_model(children[i], level - 1).length()
-      })
+      match change {
+        Trim =>
+          i == children.length() - 1 &&
+          vector_tree_model(replacement, level - 1).length() <=
+            tree_model(children[i], level - 1).length()
+        SameWidth =>
+          tree_inv(replacement, level - 1) &&
+          tree_model(replacement, level - 1).length() ==
+            tree_model(children[i], level - 1).length()
+        Grow(delta) =>
+          i == children.length() - 1 &&
+          0 < delta && tree_inv(replacement, level - 1) &&
+          tree_model(replacement, level - 1).length() ==
+            tree_model(children[i], level - 1).length() + @mathint.int_model(delta)
+      }
     _ => false
   }
 }

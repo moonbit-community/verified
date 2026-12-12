@@ -1,0 +1,46 @@
+///|
+predicate[T] has_room(t : Tree[T]) {
+  match t {
+    Node(children, _sizes) => children.length() < 32
+    _ => false
+  }
+}
+
+///|
+predicate[T] added_branch(
+  t : Tree[T], shift : Int, leaf : ReadOnlyArray[T], grow_root : Bool, result : Tree[T],
+) {
+  if grow_root {
+    tree_inv(result, root_level(shift) + 1) &&
+    tree_model(result, root_level(shift) + 1) ==
+      tree_model(t, root_level(shift)).append(@readonlyarray.model(leaf))
+  } else {
+    extended(t, root_level(shift), leaf, result)
+  }
+}
+
+///|
+predicate[T] extended(t : Tree[T], level : Int, leaf : ReadOnlyArray[T], result : Tree[T]) {
+  tree_inv(result, level) &&
+  tree_model(result, level) == tree_model(t, level).append(@readonlyarray.model(leaf))
+}
+
+///|
+predicate[T] try_append_post(
+  t : Tree[T], level : Int, leaf : ReadOnlyArray[T], result : Option[Tree[T]],
+) {
+  match result {
+    None => !has_room(t)
+    Some(fresh) => extended(t, level, leaf, fresh)
+  }
+}
+
+///|
+lemma[T] splice_append(
+  whole : Seq[T], start : @mathint.MathInt, part : Seq[T], extra : Seq[T],
+) where {
+  proof_require: suffix(whole, part),
+  proof_require: start + part.length() == whole.length(),
+  proof_ensure: splice(whole, start, part, part.append(extra)) == whole.append(extra),
+} {
+}

@@ -1,6 +1,6 @@
 ///|
 predicate[T] copy_range(
-  source : ReadOnlyArray[T], start : Int, count : Int, patch : Option[(Int, T)],
+  source : ReadOnlyArray[T], start : Int, count : Int, patch : Patch[T],
 ) {
   0 <= start && 0 <= count &&
   (∀ i : Int, 0 <= i && i < count → copy_index(source, start, patch, i))
@@ -15,7 +15,7 @@ predicate[T] copied(
   source : ReadOnlyArray[T],
   start : Int,
   count : Int,
-  patch : Option[(Int, T)],
+  patch : Patch[T],
   result : ReadOnlyArray[T],
 ) {
   @readonlyarray.model(result) ==
@@ -26,20 +26,23 @@ predicate[T] copied(
 
 ///|
 fn[T] copy_value(
-  source : ReadOnlyArray[T], start : Int, patch : Option[(Int, T)], i : Int,
+  source : ReadOnlyArray[T], start : Int, patch : Patch[T], i : Int,
 ) -> T {
   match patch {
-    Some((pos, value)) => if i == pos { value } else { source[start + i] }
-    None => source[start + i]
+    Write(pos, value) => if i == pos { value } else { source[start + i] }
+    Keep => source[start + i]
+    Extend(extra) =>
+      if i < source.length() { source[i] } else { extra[i - source.length()] }
   }
 }
 
 ///|
 predicate[T] copy_index(
-  source : ReadOnlyArray[T], start : Int, patch : Option[(Int, T)], i : Int,
+  source : ReadOnlyArray[T], start : Int, patch : Patch[T], i : Int,
 ) {
   match patch {
-    Some((pos, _v)) => i == pos || start + i < source.length()
-    None => start + i < source.length()
+    Write(pos, _v) => i == pos || start + i < source.length()
+    Keep => start + i < source.length()
+    Extend(extra) => start == 0 && i < source.length() + extra.length()
   }
 }

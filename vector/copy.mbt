@@ -1,9 +1,16 @@
 ///|
-/// A patch may replace an existing element or supply the new last element.
+/// Edits to the elements copied into a fresh immutable array.
+priv enum Patch[T] {
+  Keep
+  Write(Int32, T)
+  Extend(ReadOnlyArray[T])
+}
+
+///|
 fn[T] copy_element(
   source : ReadOnlyArray[T],
   start : Int32,
-  patch : (Int32, T)?,
+  patch : Patch[T],
   index : Int32,
 ) -> T where {
   proof_require: 0 <= start && 0 <= index,
@@ -13,13 +20,19 @@ fn[T] copy_element(
   },
 } {
   match patch {
-    Some((pos, value)) =>
+    Write(pos, value) =>
       if index == pos {
         value
       } else {
         source[start + index]
       }
-    None => source[start + index]
+    Keep => source[start + index]
+    Extend(extra) =>
+      if index < source.length() {
+        source[index]
+      } else {
+        extra[index - source.length()]
+      }
   }
 }
 
@@ -30,7 +43,7 @@ fn[T] copy_array(
   source : ReadOnlyArray[T],
   start : Int32,
   count : Int32,
-  patch : (Int32, T)?,
+  patch : Patch[T],
 ) -> ReadOnlyArray[T] where {
   proof_axiomatized: true,
   proof_require: copy_range(source, start, count, patch),
