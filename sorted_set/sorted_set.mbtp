@@ -1,0 +1,113 @@
+///|
+fn[T : Compare] SortedSet::model(self : SortedSet[T]) -> Fset[T] {
+  match self {
+    Empty => Fset::empty()
+    Node(l, x, r, _) => l.model().union(r.model()).add(x)
+  }
+}
+
+///|
+predicate[T : Compare] all_lt(s : Fset[T], x : T) {
+  ∀ y : T, s.mem(y) → y < x
+}
+
+///|
+predicate[T : Compare] all_gt(x : T, s : Fset[T]) {
+  ∀ y : T, s.mem(y) → x < y
+}
+
+///|
+/// A node with at most one child element is balanced even when a side is empty.
+predicate balanced(a : Int, b : Int) {
+  a + b < 2 || (a <= 3 * b && b <= 3 * a)
+}
+
+///|
+predicate[T : Compare] set_inv(t : SortedSet[T]) {
+  match t {
+    Empty => true
+    Node(l, x, r, n) =>
+      set_inv(l) && set_inv(r) &&
+      all_lt(l.model(), x) && all_gt(x, r.model()) &&
+      n == l.length() + r.length() + 1 && n > 0 &&
+      balanced(l.length(), r.length())
+  }
+}
+
+///|
+predicate[T : Compare] ordered(l : SortedSet[T], x : T, r : SortedSet[T]) {
+  set_inv(l) && set_inv(r) &&
+  all_lt(l.model(), x) && all_gt(x, r.model())
+}
+
+///|
+predicate[T : Compare] node_post(l : SortedSet[T], x : T, r : SortedSet[T], result : SortedSet[T]) {
+  set_inv(result) && result.length() == l.length() + r.length() + 1 &&
+  result.model() == l.model().union(r.model()).add(x)
+}
+
+///|
+/// One update changes the size of one child by at most one. If the smaller
+/// side shrinks by one, its old bound on the opposite side drops by three.
+predicate[T : Compare] balance_pre(l : SortedSet[T], x : T, r : SortedSet[T]) {
+  ordered(l, x, r) &&
+  l.length() <= 3 * (r.length() + 1) &&
+  r.length() <= 3 * (l.length() + 1)
+}
+
+///|
+predicate[T : Compare] insert_post(t : SortedSet[T], x : T, result : SortedSet[T]) {
+  set_inv(result) && result.model() == t.model().add(x) &&
+  (t.model().mem(x) → result.length() == t.length()) &&
+  (!t.model().mem(x) → result.length() == t.length() + 1)
+}
+
+///|
+lemma[T : Compare] length_nonnegative(t : SortedSet[T]) where {
+  proof_require: set_inv(t),
+  proof_ensure: 0 <= t.length(),
+} {
+  match t {
+    Empty => ()
+    Node(_l, _x, _r, _n) => ()
+  }
+}
+
+///|
+predicate[T : Compare] take_min_post(t : SortedSet[T], result : (T, SortedSet[T])) {
+  match result {
+    (x, rest) =>
+      set_inv(rest) && t.model().mem(x) &&
+      t.model() == rest.model().add(x) &&
+      (∀ y : T, rest.model().mem(y) → t.model().mem(y)) &&
+      all_gt(x, rest.model()) &&
+      t.length() == rest.length() + 1
+  }
+}
+
+///|
+predicate[T : Compare] remove_post(t : SortedSet[T], x : T, result : SortedSet[T]) {
+  set_inv(result) && result.model() == t.model().remove(x) &&
+  (t.model().mem(x) → result.length() == t.length() - 1) &&
+  (!t.model().mem(x) → result.length() == t.length())
+}
+
+///|
+/// Strict ordering makes the two child sets disjoint and excludes the root
+/// from each. Consequently every cached length counts distinct keys.
+lemma[T : Compare] length_matches_model(t : SortedSet[T]) where {
+  proof_decrease: t,
+  proof_require: set_inv(t),
+  proof_ensure: t.length() == t.model().cardinal(),
+} {
+  match t {
+    Empty => ()
+    Node(l, x, r, _n) => {
+      length_matches_model(l)
+      length_matches_model(r)
+      proof_assert ∀ v : T, l.model().mem(v) → !r.model().mem(v)
+      proof_assert l.model().union(r.model()).cardinal() == l.length() + r.length()
+      proof_assert !l.model().union(r.model()).mem(x)
+    }
+  }
+}
