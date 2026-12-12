@@ -1,0 +1,5 @@
+import {
+  "moonbitlang/core/debug",
+} for "test"
+
+proof_enabled = true

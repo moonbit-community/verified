@@ -1,0 +1,23 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbit-community/verified/priority_queue"
+
+// Values
+
+// Errors
+
+// Types and methods
+pub enum PriorityQueue[T] {
+  Empty
+  Node(T, PriorityQueue[T], PriorityQueue[T], Int32, Int32, Bool)
+}
+#as_free_fn
+pub fn[T : Compare] PriorityQueue::empty() -> Self[T]
+pub fn[T] PriorityQueue::is_empty(Self[T]) -> Bool
+pub fn[T : Compare] PriorityQueue::length(Self[T]) -> Int32
+pub fn[T : Compare] PriorityQueue::peek(Self[T]) -> T?
+pub fn[T : Compare] PriorityQueue::pop(Self[T]) -> Self[T]?
+pub fn[T : Compare] PriorityQueue::push(Self[T], T) -> Self[T]
+
+// Type aliases
+
+// Traits
