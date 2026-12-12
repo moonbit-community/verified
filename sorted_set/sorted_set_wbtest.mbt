@@ -66,3 +66,16 @@ test "ordered, reverse and permuted updates preserve the invariants" {
     }
   }
 }
+
+///|
+test "double rotation when the inner subtree is twice the outer size" {
+  // The last insert makes the heavier child hold four keys. A single
+  // rotation would leave subtrees of sizes 1 and 4, violating the 3:1 bound.
+  for order in [[5, 2, 6, 1, 3, 4], [2, 5, 1, 6, 4, 3]] {
+    let mut t : SortedSet[Int32] = SortedSet::empty()
+    for x in order {
+      t = t.insert(x)
+    }
+    assert_true(checked_keys(t) == [1, 2, 3, 4, 5, 6])
+  }
+}
