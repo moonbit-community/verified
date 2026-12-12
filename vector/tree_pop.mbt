@@ -41,7 +41,7 @@ fn[T] Tree::pop_rightmost_leaf(
   self : Tree[T],
   shift : Int32,
 ) -> Tree[T] where {
-  proof_axiomatized: true,
+  proof_decrease: root_level(shift),
   proof_require: valid_shift(shift),
   proof_require: tree_inv(self, root_level(shift)),
   proof_require: @mathint.int_model(0) <
@@ -49,24 +49,28 @@ fn[T] Tree::pop_rightmost_leaf(
   proof_ensure: result => pop_rightmost_leaf_post(self, shift, result),
 } {
   match self {
-    Empty => Empty
+    Empty => panic()
     Leaf(_) => Empty
     Node(children, _) => {
-      let last_index = children.length() - 1
-      let new_last = children[last_index].pop_rightmost_leaf(shift - num_bits)
-      match new_last {
-        Empty =>
-          if last_index == 0 {
-            Empty
-          } else {
-            let new_children = immutable_slice(children, 0, last_index)
-            Node(new_children, compute_sizes(new_children, shift - num_bits))
-          }
-        _ => {
-          let new_children = immutable_set(children, last_index, new_last)
-          Node(new_children, compute_sizes(new_children, shift - num_bits))
-        }
-      }
+      let i = children.length() - 1
+      proof_assert 0 <= i
+      proof_assert valid_child(self, root_level(shift), i)
+      proof_assert 5 <= shift
+      proof_assert root_level(shift - 5) == root_level(shift) - 1
+      let child = children[i]
+      proof_assert tree_inv(child, root_level(shift - 5))
+      proof_assert right_edge(self, root_level(shift), child)
+      let fresh = child.pop_rightmost_leaf(shift - 5)
+      proof_assert pop_rightmost_leaf_post(child, shift - 5, fresh)
+      proof_assert suffix(
+        tree_model(self, root_level(shift)),
+        tree_last_leaf_model(self, root_level(shift)),
+      )
+      proof_assert editable(self, root_level(shift), i, fresh, true)
+      let result = self.replace_child(shift, i, fresh, true)
+      proof_assert vector_tree_model(result, root_level(shift)) ==
+        tree_without_last_leaf_model(self, root_level(shift))
+      result
     }
   }
 }

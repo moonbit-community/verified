@@ -56,3 +56,35 @@ predicate[T] partition(
   whole.length() == offset(sizes, level, children.length() - 1) +
     tree_model(children[children.length() - 1], level - 1).length()
 }
+
+///|
+predicate[T] internal_node(t : Tree[T]) {
+  match t {
+    Node(_children, _sizes) => true
+    _ => false
+  }
+}
+
+///|
+/// The selected child covers the requested index in the parent's sequence.
+predicate[T] located(
+  t : Tree[T], index : Int, shift : Int, route : (Int, Int),
+) {
+  match t {
+    Node(children, sizes) =>
+      match route {
+        (i, sub) =>
+          0 <= i && i < children.length() &&
+          5 <= shift && valid_shift(shift - 5) &&
+          root_level(shift - 5) == root_level(shift) - 1 &&
+          tree_inv(children[i], root_level(shift - 5)) &&
+          tree_valid_index_model(children[i], shift - 5, sub) &&
+          @mathint.int_model(index) ==
+            offset(sizes, root_level(shift), i) + @mathint.int_model(sub) &&
+          segment(tree_model(t, root_level(shift)),
+            offset(sizes, root_level(shift), i),
+            tree_model(children[i], root_level(shift - 5)))
+      }
+    _ => false
+  }
+}

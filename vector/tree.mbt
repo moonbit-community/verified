@@ -15,33 +15,10 @@ fn[T : Eq] Tree::get(
   match self {
     Leaf(leaf) => leaf[index]
     Empty => panic()
-    Node(children, sizes) => {
-      proof_assert 5 <= shift
-      let (i, sub) = match sizes {
-        Some(table) => {
-          proof_assert search_input(table, index)
-          let i = get_branch_index(table, index)
-          let start = if i == 0 { 0 } else { table[i - 1] }
-          proof_assert start <= index
-          (i, index - start)
-        }
-        None => regular_slot(index, shift)
-      }
-      proof_assert 0 <= i && i < children.length()
-      proof_assert 0 <= sub
-      proof_assert @mathint.int_model(index) ==
-        offset(sizes, root_level(shift), i) + @mathint.int_model(sub)
-      proof_assert valid_child(self, root_level(shift), i)
-      let child = children[i]
-      proof_assert root_level(shift - 5) == root_level(shift) - 1
-      proof_assert tree_inv(child, root_level(shift - 5))
-      proof_assert tree_valid_index_model(child, shift - 5, sub)
-      proof_assert segment(
-        tree_model(self, root_level(shift)),
-        offset(sizes, root_level(shift), i),
-        tree_model(child, root_level(shift - 5)),
-      )
-      let value = child.get(sub, shift - 5)
+    Node(children, _) => {
+      let (i, sub) = self.locate(index, shift)
+      proof_assert located(self, index, shift, (i, sub))
+      let value = children[i].get(sub, shift - 5)
       proof_assert value ==
         tree_model(self, root_level(shift)).get(@mathint.int_model(index))
       value
@@ -56,42 +33,30 @@ fn[T] Tree::set(
   shift : Int32,
   value : T,
 ) -> Tree[T] where {
-  proof_axiomatized: true,
+  proof_decrease: root_level(shift),
   proof_require: valid_shift(shift),
   proof_require: tree_inv(self, root_level(shift)),
   proof_require: tree_valid_index_model(self, shift, index),
   proof_ensure: result => tree_set_post(self, shift, index, value, result),
 } {
   match self {
-    Leaf(leaf) => Leaf(immutable_set(leaf, index & bitmask, value))
-    Node(children, Some(sizes)) => {
-      let branch_index = get_branch_index(sizes, index)
-      let sub_index = if branch_index == 0 {
-        index
-      } else {
-        index - sizes[branch_index - 1]
-      }
-      Node(
-        immutable_set(
-          children,
-          branch_index,
-          children[branch_index].set(sub_index, shift - num_bits, value),
-        ),
-        Some(sizes),
-      )
+    Empty => panic()
+    Leaf(leaf) => Leaf(immutable_set(leaf, index, value))
+    Node(children, _) => {
+      let (i, sub) = self.locate(index, shift)
+      proof_assert located(self, index, shift, (i, sub))
+      let child = children[i]
+      let fresh = child.set(sub, shift - 5, value)
+      proof_assert tree_set_post(child, shift - 5, sub, value, fresh)
+      proof_assert editable(self, root_level(shift), i, fresh, false)
+      let result = self.replace_child(shift, i, fresh, false)
+      proof_assert tree_model(result, root_level(shift)) ==
+        tree_model(self, root_level(shift)).set(
+          @mathint.int_model(index),
+          value,
+        )
+      result
     }
-    Node(children, None) => {
-      let (branch_index, sub_index) = regular_slot(index, shift)
-      Node(
-        immutable_set(
-          children,
-          branch_index,
-          children[branch_index].set(sub_index, shift - num_bits, value),
-        ),
-        None,
-      )
-    }
-    Empty => abort("Index out of bounds")
   }
 }
 

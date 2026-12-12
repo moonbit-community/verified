@@ -287,6 +287,7 @@ predicate[T] pop_rightmost_leaf_post(
 ) {
   tree_inv(self, root_level(shift)) &&
   @mathint.int_model(0) < tree_model(self, root_level(shift)).length() &&
+  suffix(tree_model(self, root_level(shift)), tree_last_leaf_model(self, root_level(shift))) &&
   vector_tree_inv(result, root_level(shift)) &&
   vector_tree_model(result, root_level(shift)) ==
     tree_without_last_leaf_model(self, root_level(shift))
