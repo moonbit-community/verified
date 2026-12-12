@@ -37,8 +37,6 @@ fn root_level(shift : Int) -> Int {
 ///   count term `+ length(cs)`
 /// - `forest_model(cs, level) -> forest_model(cs[1..], level)` shortens the
 ///   forest by one sibling
-///
-/// The same measures are reused for `subtree_inv` / `forest_inv`.
 fn tree_measure(level : Int) -> Int {
   if level < 0 {
     0
@@ -50,44 +48,6 @@ fn tree_measure(level : Int) -> Int {
 ///|
 fn[T] forest_measure(level : Int, cs : Seq[Tree[T]]) -> Int {
   tree_measure(level) + cs.length().to_int()
-}
-
-///|
-predicate[T] forest_inv(cs : Seq[Tree[T]], level : Int) where {
-  proof_decrease: forest_measure(level, cs),
-} {
-  if cs.length() == @mathint.int_model(0) {
-    true
-  } else {
-    subtree_inv(cs.get(@mathint.int_model(0)), level) &&
-    forest_inv(cs.tail(@mathint.int_model(1)), level)
-  }
-}
-
-///|
-predicate[T] subtree_inv(self : Tree[T], level : Int) where {
-  proof_decrease: tree_measure(level),
-} {
-  match self {
-    Empty => false
-    Leaf(values) => leaf_shape(values, level)
-    Node(children, sizes) =>
-      level > 0 &&
-      @mathint.int_model(0) < readonly_tree_model(children).length() &&
-      readonly_tree_model(children).length() <= @mathint.int_model(32) &&
-      node_layout(readonly_tree_model(children), sizes, level) &&
-      forest_inv(readonly_tree_model(children), level - 1)
-  }
-}
-
-///|
-/// Expose the base cases to the solver without unfolding mutual recursion.
-predicate[T] tree_inv(self : Tree[T], level : Int) {
-  match self {
-    Empty => false
-    Leaf(values) => leaf_shape(values, level)
-    _ => subtree_inv(self, level)
-  }
 }
 
 ///|
@@ -263,7 +223,7 @@ predicate[T] append_right_leaf_post(
 }
 
 ///|
-fn[T] tree_last_leaf_model(self : Tree[T], level : Int) -> Seq[T] where {
+fn[T] last_subtree_model(self : Tree[T], level : Int) -> Seq[T] where {
   proof_decrease: tree_measure(level),
 } {
   match self {
@@ -275,13 +235,21 @@ fn[T] tree_last_leaf_model(self : Tree[T], level : Int) -> Seq[T] where {
         @mathint.int_model(32) < readonly_tree_model(children).length() {
         Seq::empty()
       } else {
-        tree_last_leaf_model(
+        last_subtree_model(
           readonly_tree_model(children).get(
             readonly_tree_model(children).length() - @mathint.int_model(1),
           ),
           level - 1,
         )
       }
+  }
+}
+
+fn[T] tree_last_leaf_model(self : Tree[T], level : Int) -> Seq[T] {
+  match self {
+    Empty => Seq::empty()
+    Leaf(values) => @readonlyarray.model(values)
+    _ => last_subtree_model(self, level)
   }
 }
 

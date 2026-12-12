@@ -3,7 +3,7 @@ fn[T] Tree::last_leaf_elements(
   self : Tree[T],
   shift : Int32,
 ) -> ReadOnlyArray[T] where {
-  proof_axiomatized: true,
+  proof_decrease: root_level(shift),
   proof_require: valid_shift(shift),
   proof_require: tree_inv(self, root_level(shift)),
   proof_require: @mathint.int_model(0) <
@@ -12,9 +12,27 @@ fn[T] Tree::last_leaf_elements(
 } {
   match self {
     Leaf(leaf) => leaf
-    Node(children, _) =>
-      children[children.length() - 1].last_leaf_elements(shift - num_bits)
-    Empty => abort("Empty tree has no last leaf")
+    Node(children, _) => {
+      let i = children.length() - 1
+      proof_assert 0 <= i
+      proof_assert valid_child(self, root_level(shift), i)
+      proof_assert 5 <= shift
+      proof_assert root_level(shift - 5) == root_level(shift) - 1
+      let child = children[i]
+      proof_assert tree_inv(child, root_level(shift - 5))
+      proof_assert right_edge(self, root_level(shift), child)
+      let last = child.last_leaf_elements(shift - 5)
+      proof_assert suffix(
+        tree_model(child, root_level(shift - 5)),
+        @readonlyarray.model(last),
+      )
+      proof_assert suffix(
+        tree_model(self, root_level(shift)),
+        @readonlyarray.model(last),
+      )
+      last
+    }
+    Empty => panic()
   }
 }
 
@@ -58,23 +76,27 @@ fn[T] Tree::shrink_top(
   self : Tree[T],
   shift : Int32,
 ) -> (Tree[T], Int32) where {
-  proof_axiomatized: true,
+  proof_decrease: root_level(shift),
   proof_require: valid_shift(shift),
   proof_require: vector_tree_inv(self, root_level(shift)),
   proof_ensure: result => shrink_top_post(self, shift, result),
 } {
-  // `moon prove` does not currently support this cursor-style loop in
-  // untrusted contracted bodies. A recursive version lowers, but then runs
-  // into child model transport obligations for single-child nodes.
-  let mut current_shift = shift
-  for tree = self {
-    match tree {
-      Node(children, _) if current_shift > 0 && children.length() == 1 => {
-        current_shift -= num_bits
-        continue children[0]
+  match self {
+    Empty => (Empty, 0)
+    Leaf(_) => (self, shift)
+    Node(children, _) =>
+      if children.length() == 1 {
+        proof_assert tree_inv(self, root_level(shift))
+        proof_assert valid_child(self, root_level(shift), 0)
+        proof_assert 5 <= shift
+        proof_assert root_level(shift - 5) == root_level(shift) - 1
+        let child = children[0]
+        proof_assert tree_inv(child, root_level(shift - 5))
+        proof_assert vector_tree_model(self, root_level(shift)) ==
+          vector_tree_model(child, root_level(shift - 5))
+        child.shrink_top(shift - 5)
+      } else {
+        (self, shift)
       }
-      Empty => break (Empty, 0)
-      current => break (current, current_shift)
-    }
   }
 }
