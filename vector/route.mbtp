@@ -88,3 +88,36 @@ predicate[T] located(
     _ => false
   }
 }
+
+///|
+/// In a regular node, only the last child may be short. The node's
+/// capacity bounds the selected slot. For the last slot, the node's
+/// actual length bounds the index within that child.
+lemma[T] regular_child_bounds(
+  children : ReadOnlyArray[Tree[T]],
+  level : Int,
+  index : Int,
+  slot : Int,
+  within : Int,
+) where {
+  proof_require: tree_inv(Node(children, None), level),
+  proof_require: @mathint.int_model(index) < tree_model(Node(children, None), level).length(),
+  proof_require: regular_slot_post(index, level, (slot, within)),
+  proof_ensure: slot < children.length(),
+  proof_ensure: @mathint.int_model(within) < tree_model(children[slot], level - 1).length(),
+} {
+  proof_assert 0 < children.length()
+  proof_assert tree_model(children[children.length() - 1], level - 1).length() <=
+    child_capacity(level)
+  proof_assert tree_model(Node(children, None), level).length() <=
+    @mathint.int_model(children.length()) * child_capacity(level)
+  proof_assert @mathint.int_model(slot) * child_capacity(level) <= @mathint.int_model(index)
+  proof_assert slot < children.length()
+  if slot == children.length() - 1 {
+    proof_assert tree_model(Node(children, None), level).length() ==
+      @mathint.int_model(slot) * child_capacity(level) + tree_model(children[slot], level - 1).length()
+  } else {
+    proof_assert level <= 6
+    proof_assert tree_model(children[slot], level - 1).length() == child_capacity(level)
+  }
+}
