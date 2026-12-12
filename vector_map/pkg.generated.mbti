@@ -1,0 +1,20 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbit-community/verified/vector_map"
+
+// Values
+
+// Errors
+
+// Types and methods
+type VectorMap
+#as_free_fn
+pub fn VectorMap::empty() -> Self
+pub fn VectorMap::get(Self, Int32) -> Int32?
+pub fn VectorMap::insert(Self, Int32, Int32) -> Self
+pub fn VectorMap::length(Self) -> Int32
+pub fn VectorMap::remove(Self, Int32) -> Self
+pub fn VectorMap::to_array(Self) -> Array[(Int32, Int32)]
+
+// Type aliases
+
+// Traits

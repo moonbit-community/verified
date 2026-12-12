@@ -1,0 +1,10 @@
+import {
+  "moonbit-community/verified/libs/mathint",
+  "moonbit-community/verified/libs/seq",
+}
+
+import {
+  "moonbitlang/core/debug",
+} for "test"
+
+proof_enabled = true

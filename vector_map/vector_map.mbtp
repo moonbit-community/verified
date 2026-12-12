@@ -1,0 +1,339 @@
+///|
+/// Physical positions count from the oldest end, including holes.
+fn width(s : Spine) -> Int {
+  match s {
+    Nil => 0
+    Hole(t) => width(t) + 1
+    Live(_k, _v, t) => width(t) + 1
+  }
+}
+
+///|
+fn live(s : Spine) -> Int {
+  match s {
+    Nil => 0
+    Hole(t) => live(t)
+    Live(_k, _v, t) => live(t) + 1
+  }
+}
+
+///|
+/// The logical index maps a missing key to -1.
+fn position(s : Spine, key : Int) -> Int {
+  match s {
+    Nil => -1
+    Hole(t) => position(t, key)
+    Live(k, _v, t) => if k == key { width(t) } else { position(t, key) }
+  }
+}
+
+///|
+/// Rank counts live entries only. After compaction each rank is a slot.
+fn rank(s : Spine, key : Int) -> Int {
+  match s {
+    Nil => -1
+    Hole(t) => rank(t, key)
+    Live(k, _v, t) => if k == key { live(t) } else { rank(t, key) }
+  }
+}
+
+///|
+/// Only read the value when the key is present.
+fn value_of(s : Spine, key : Int) -> Int {
+  match s {
+    Nil => 0
+    Hole(t) => value_of(t, key)
+    Live(k, v, t) => if k == key { v } else { value_of(t, key) }
+  }
+}
+
+///|
+predicate holds(s : Spine, i : Int, key : Int, value : Int) {
+  match s {
+    Nil => false
+    Hole(t) => i < width(t) && holds(t, i, key, value)
+    Live(k, v, t) =>
+      if i == width(t) {
+        k == key && v == value
+      } else {
+        i < width(t) && holds(t, i, key, value)
+      }
+  }
+}
+
+///|
+predicate occupied(s : Spine, i : Int) {
+  ∃ k : Int, ∃ v : Int, holds(s, i, k, v)
+}
+
+///|
+predicate slot_value(s : Spine, i : Int, value : Int) {
+  ∀ k : Int, ∀ v : Int, holds(s, i, k, v) → value == v
+}
+
+///|
+predicate unique(s : Spine) {
+  match s {
+    Nil => true
+    Hole(t) => unique(t)
+    Live(k, _v, t) => unique(t) && position(t, k) == -1
+  }
+}
+
+///|
+predicate trimmed(s : Spine) {
+  match s {
+    Hole(_t) => false
+    _ => true
+  }
+}
+
+///|
+predicate dense(s : Spine) {
+  match s {
+    Nil => true
+    Hole(_t) => false
+    Live(_k, _v, t) => dense(t)
+  }
+}
+
+///|
+predicate bounded(slots : Int, size : Int) {
+  slots < 32 || slots - size <= size
+}
+
+///|
+predicate valid(m : VectorMap) {
+  unique(m.spine) && trimmed(m.spine) &&
+  m.slots == width(m.spine) && m.size == live(m.spine) &&
+  bounded(m.slots, m.size)
+}
+
+///|
+predicate index_ok(s : Spine, key : Int) {
+  (position(s, key) == -1 && rank(s, key) == -1) ||
+  (0 <= position(s, key) && position(s, key) < width(s) &&
+   0 <= rank(s, key) && rank(s, key) < live(s) &&
+   holds(s, position(s, key), key, value_of(s, key)))
+}
+
+///|
+lemma counts(s : Spine) where {
+  proof_decrease: s,
+  proof_ensure: 0 <= live(s),
+  proof_ensure: live(s) <= width(s),
+} {
+  match s {
+    Nil => ()
+    Hole(t) => counts(t)
+    Live(_k, _v, t) => counts(t)
+  }
+}
+
+///|
+lemma index_correct(s : Spine, key : Int) where {
+  proof_decrease: s,
+  proof_ensure: index_ok(s, key),
+} {
+  match s {
+    Nil => ()
+    Hole(t) => index_correct(t, key)
+    Live(_k, _v, t) => {
+      counts(t)
+      index_correct(t, key)
+    }
+  }
+}
+
+///|
+/// Completeness of the index needs uniqueness. Every occupied slot is
+/// exactly the one named by its key, including after a rebuild.
+lemma index_complete(s : Spine, i : Int, key : Int, value : Int) where {
+  proof_decrease: s,
+  proof_require: unique(s),
+  proof_require: holds(s, i, key, value),
+  proof_ensure: position(s, key) == i,
+  proof_ensure: value_of(s, key) == value,
+  proof_ensure: 0 <= i,
+} {
+  match s {
+    Nil => ()
+    Hole(t) => index_complete(t, i, key, value)
+    Live(_k, _v, t) =>
+      if i != width(t) {
+        index_complete(t, i, key, value)
+      }
+  }
+}
+
+///|
+/// Logical contents in insertion order. Holes never appear here.
+fn entries(s : Spine) -> Seq[(Int, Int)] {
+  match s {
+    Nil => Seq::empty()
+    Hole(t) => entries(t)
+    Live(k, v, t) => entries(t).append(Seq::singleton((k, v)))
+  }
+}
+
+///|
+lemma entries_length(s : Spine) where {
+  proof_decrease: s,
+  proof_ensure: entries(s).length() == @mathint.int_model(live(s)),
+} {
+  match s {
+    Nil => ()
+    Hole(t) => entries_length(t)
+    Live(_k, _v, t) => entries_length(t)
+  }
+}
+
+///|
+predicate binding_at_rank(s : Spine, key : Int) {
+  match entries(s).get(@mathint.int_model(rank(s, key))) {
+    (k, v) => k == key && v == value_of(s, key)
+  }
+}
+
+///|
+/// A successful lookup names the same pair in the ordered sequence.
+lemma rank_correct(s : Spine, key : Int) where {
+  proof_decrease: s,
+  proof_require: 0 <= position(s, key),
+  proof_ensure: binding_at_rank(s, key),
+} {
+  match s {
+    Nil => ()
+    Hole(t) => rank_correct(t, key)
+    Live(k, _v, t) => {
+      entries_length(t)
+      if k != key {
+        index_correct(t, key)
+        rank_correct(t, key)
+      }
+    }
+  }
+}
+
+///|
+fn replaced(s : Spine, key : Int, value : Int) -> Seq[(Int, Int)] {
+  match s {
+    Nil => Seq::empty()
+    Hole(t) => replaced(t, key, value)
+    Live(k, v, t) =>
+      if k == key {
+        entries(t).append(Seq::singleton((k, value)))
+      } else {
+        replaced(t, key, value).append(Seq::singleton((k, v)))
+      }
+  }
+}
+
+///|
+fn erased(s : Spine, key : Int) -> Seq[(Int, Int)] {
+  match s {
+    Nil => Seq::empty()
+    Hole(t) => erased(t, key)
+    Live(k, v, t) =>
+      if k == key {
+        entries(t)
+      } else {
+        erased(t, key).append(Seq::singleton((k, v)))
+      }
+  }
+}
+
+///|
+predicate same_order(s : Spine, r : Spine) {
+  entries(r) == entries(s) &&
+  live(r) == live(s) &&
+  (∀ k : Int, rank(r, k) == rank(s, k) && value_of(r, k) == value_of(s, k))
+}
+
+///|
+predicate same_positions(s : Spine, r : Spine) {
+  ∀ k : Int, position(r, k) == position(s, k)
+}
+
+///|
+predicate compact_post(s : Spine, r : Spine) {
+  unique(r) && trimmed(r) && dense(r) && width(r) == live(s) &&
+  same_order(s, r) &&
+  (∀ k : Int, position(r, k) == rank(s, k))
+}
+
+///|
+predicate trim_post(s : Spine, r : (Spine, Int)) {
+  match r {
+    (t, n) =>
+      unique(t) && trimmed(t) && n == width(t) && n <= width(s) &&
+      same_order(s, t) && same_positions(s, t)
+  }
+}
+
+///|
+predicate unchanged_others(s : Spine, r : Spine, key : Int) {
+  ∀ k : Int, k != key →
+    position(r, k) == position(s, k) && value_of(r, k) == value_of(s, k)
+}
+
+///|
+predicate overwrite_post(s : Spine, key : Int, value : Int, r : Spine) {
+  unique(r) && trimmed(r) == trimmed(s) &&
+  width(r) == width(s) && live(r) == live(s) &&
+  entries(r) == replaced(s, key, value) &&
+  value_of(r, key) == value && unchanged_others(s, r, key) &&
+  same_positions(s, r) && (∀ k : Int, rank(r, k) == rank(s, k))
+}
+
+///|
+predicate punch_post(s : Spine, key : Int, r : Spine) {
+  unique(r) && width(r) == width(s) && live(r) == live(s) - 1 &&
+  entries(r) == erased(s, key) &&
+  position(r, key) == -1 && unchanged_others(s, r, key)
+}
+
+///|
+predicate normalize_post(s : Spine, r : VectorMap) {
+  valid(r) && same_order(s, r.spine) &&
+  (if bounded(width(s), live(s)) {
+    r.slots == width(s) && same_positions(s, r.spine)
+  } else {
+    compact_post(s, r.spine)
+  })
+}
+
+///|
+predicate get_post(s : Spine, key : Int, r : Option[Int]) {
+  index_ok(s, key) &&
+  match r {
+    None => position(s, key) == -1
+    Some(v) => 0 <= position(s, key) && v == value_of(s, key) && binding_at_rank(s, key)
+  }
+}
+
+///|
+predicate insert_post(m : VectorMap, key : Int, value : Int, r : VectorMap) {
+  valid(r) && value_of(r.spine, key) == value &&
+  (∀ k : Int, k != key →
+    rank(r.spine, k) == rank(m.spine, k) && value_of(r.spine, k) == value_of(m.spine, k)) &&
+  (if position(m.spine, key) == -1 {
+    r.size == m.size + 1 && rank(r.spine, key) == m.size &&
+    entries(r.spine) == entries(m.spine).append(Seq::singleton((key, value)))
+  } else {
+    overwrite_post(m.spine, key, value, r.spine)
+  })
+}
+
+///|
+predicate remove_post(m : VectorMap, key : Int, r : VectorMap) {
+  valid(r) && position(r.spine, key) == -1 &&
+  (∀ k : Int, k != key →
+    (position(r.spine, k) == -1) == (position(m.spine, k) == -1) &&
+    value_of(r.spine, k) == value_of(m.spine, k)) &&
+  (if position(m.spine, key) == -1 {
+    r.slots == m.slots && same_order(m.spine, r.spine) && same_positions(m.spine, r.spine)
+  } else {
+    r.size == m.size - 1 && entries(r.spine) == erased(m.spine, key)
+  })
+}
