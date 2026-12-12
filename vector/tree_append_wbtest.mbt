@@ -24,3 +24,23 @@ test "branch search selects the first cumulative size above the index" {
     }
   }
 }
+
+///|
+test "short right edge becomes an interior child on append" {
+  // At 2 children the root has room, at 32 it must grow a level.
+  for width in [2, 32] {
+    let children = ReadOnlyArray::makei(width, i => {
+      let len = if i + 1 == width { 1 } else { 32 }
+      Tree::Leaf(ReadOnlyArray::makei(len, j => i * 32 + j))
+    })
+    let left = Tree::Node(children, None)
+    let offset = (width - 1) * 32 + 1
+    let right = ReadOnlyArray::makei(32, i => offset + i)
+    let (tree, shift) = left.append_right_leaf(5, right)
+    let updated = tree.set(offset, shift, -1)
+    for i in 0..<(offset + 32) {
+      assert_eq(tree.get(i, shift), i)
+      assert_eq(updated.get(i, shift), if i == offset { -1 } else { i })
+    }
+  }
+}

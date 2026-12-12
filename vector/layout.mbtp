@@ -1,0 +1,72 @@
+///|
+predicate[T] internal_node(tree : Tree[T]) {
+  match tree {
+    Node(_children, _sizes) => true
+    _ => false
+  }
+}
+
+///|
+predicate[T] leaf_shape(values : ReadOnlyArray[T], level : Int) {
+  level == 0 &&
+  @mathint.int_model(0) < @readonlyarray.model(values).length() &&
+  @readonlyarray.model(values).length() <= @mathint.int_model(32)
+}
+
+///|
+/// A child of a node at level n spans at most 32^n elements.
+fn child_capacity(level : Int) -> @mathint.MathInt where {
+  proof_decrease: level,
+} {
+  if level <= 0 {
+    @mathint.int_model(1)
+  } else {
+    @mathint.int_model(32) * child_capacity(level - 1)
+  }
+}
+
+///|
+fn[T] child_length(cs : Seq[Tree[T]], level : Int, i : Int) -> @mathint.MathInt {
+  tree_model(cs.get(@mathint.int_model(i)), level - 1).length()
+}
+
+///|
+fn child_start(sizes : ReadOnlyArray[Int], i : Int) -> Int {
+  if i == 0 { 0 } else { sizes[i - 1] }
+}
+
+///|
+/// Every entry is the exclusive end of the corresponding child. Compute
+/// the prefix increment in mathematical integers to exclude wraparound.
+predicate[T] cached_sizes(
+  cs : Seq[Tree[T]],
+  sizes : ReadOnlyArray[Int],
+  level : Int,
+) {
+  @mathint.int_model(sizes.length()) == cs.length() &&
+  (∀ i : Int, 0 <= i && i < sizes.length() →
+    0 < sizes[i] &&
+    @mathint.int_model(sizes[i]) ==
+      @mathint.int_model(child_start(sizes, i)) + child_length(cs, level, i)) &&
+  (∀ i : Int, ∀ j : Int, 0 <= i && i < j && j < sizes.length() →
+    sizes[i] < sizes[j])
+}
+
+///|
+/// With no size table, bits of the index choose the child. Every child
+/// before the last must span its entire radix interval.
+predicate[T] node_layout(
+  cs : Seq[Tree[T]],
+  sizes : Option[ReadOnlyArray[Int]],
+  level : Int,
+) {
+  match sizes {
+    Some(offsets) => cached_sizes(cs, offsets, level)
+    None =>
+      ∀ i : Int, 0 <= i && @mathint.int_model(i) < cs.length() →
+        @mathint.int_model(0) < child_length(cs, level, i) &&
+        child_length(cs, level, i) <= child_capacity(level) &&
+        (@mathint.int_model(i + 1) < cs.length() →
+          child_length(cs, level, i) == child_capacity(level))
+  }
+}

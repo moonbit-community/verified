@@ -1,18 +1,35 @@
 ///|
-// Only the tree_get_post contract needs Eq.
-#warnings("-unused_trait_bound")
 fn[T : Eq] Tree::get(
   self : Tree[T],
   index : Int32,
   shift : Int32,
 ) -> T where {
-  proof_axiomatized: true,
   proof_require: tree_inv(self, root_level(shift)),
   proof_require: tree_valid_index_model(self, shift, index),
   proof_ensure: result => tree_get_post(self, shift, index, result),
 } {
   match self {
     Leaf(leaf) => leaf[index]
+    Node(_, _) => self.get_node(index, shift)
+    Empty => panic()
+  }
+}
+
+///|
+// Only the tree_get_post contract needs Eq.
+#warnings("-unused_trait_bound")
+fn[T : Eq] Tree::get_node(
+  self : Tree[T],
+  index : Int32,
+  shift : Int32,
+) -> T where {
+  proof_axiomatized: true,
+  proof_require: internal_node(self),
+  proof_require: tree_inv(self, root_level(shift)),
+  proof_require: tree_valid_index_model(self, shift, index),
+  proof_ensure: result => tree_get_post(self, shift, index, result),
+} {
+  match self {
     Node(children, Some(sizes)) => {
       let branch_index = get_branch_index(sizes, index)
       let sub_index = if branch_index == 0 {
@@ -27,7 +44,7 @@ fn[T : Eq] Tree::get(
       let sub_index = radix_subindex(index, shift)
       children[branch_index].get(sub_index, shift - num_bits)
     }
-    Empty => abort("Index out of bounds")
+    _ => abort("Expected an internal node")
   }
 }
 
@@ -96,14 +113,25 @@ fn append_sizes_last(
 }
 
 ///|
-fn push_sizes_last(
+/// When a new sibling is added, the previous last child loses its
+/// right-edge exemption. A short child now requires explicit offsets.
+fn[T] push_sizes_last(
+  children : ReadOnlyArray[Tree[T]],
   sizes : ReadOnlyArray[Int32]?,
+  child_shift : Int32,
   delta : Int32,
 ) -> ReadOnlyArray[Int32]? {
   match sizes {
     Some(values) =>
       Some(immutable_push(values, values[values.length() - 1] + delta))
-    None => None
+    None => {
+      let previous = children[children.length() - 2]
+      if previous.size(child_shift) == branching_factor << child_shift {
+        None
+      } else {
+        compute_sizes(children, child_shift)
+      }
+    }
   }
 }
 
@@ -149,10 +177,15 @@ fn[T] Tree::append_right_leaf(
             )
           None =>
             if len < branching_factor {
+              let child_shift = shift - num_bits
+              let children = immutable_push(
+                nodes,
+                new_branch_left(leaf, child_shift),
+              )
               Some(
                 Node(
-                  immutable_push(nodes, new_branch_left(leaf, shift - num_bits)),
-                  push_sizes_last(sizes, delta),
+                  children,
+                  push_sizes_last(children, sizes, child_shift, delta),
                 ),
               )
             } else {
@@ -167,29 +200,12 @@ fn[T] Tree::append_right_leaf(
   match worker(self, shift, leaf, delta) {
     Some(new_tree) => (new_tree, shift)
     None => {
-      let new_branch = new_branch_left(leaf, shift)
-      (
-        match self {
-          Leaf(elems) => {
-            // A short first leaf puts the second child before the radix boundary.
-            let len = elems.length()
-            let sizes : ReadOnlyArray[Int32]? = if len == branching_factor &&
-              delta == branching_factor {
-              None
-            } else {
-              Some([len, len + delta])
-            }
-            Node([self, new_branch], sizes)
-          }
-          Node(_, Some(sizes)) => {
-            let len = sizes[sizes.length() - 1]
-            Node([self, new_branch], Some([len, len + delta]))
-          }
-          Node(_, None) => Node([self, new_branch], None)
-          Empty => abort("Empty tree should have been handled in worker")
-        },
-        shift + num_bits,
-      )
+      let children : ReadOnlyArray[Tree[T]] = [
+        self,
+        new_branch_left(leaf, shift),
+      ]
+      let sizes = push_sizes_last(children, None, shift, delta)
+      (Node(children, sizes), shift + num_bits)
     }
   }
 }
