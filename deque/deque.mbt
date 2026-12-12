@@ -185,6 +185,8 @@ pub fn[T] push_back(
 }
 
 ///|
+// The peek and pop contracts use Eq to check the returned element.
+#warnings("-unused_trait_bound")
 pub fn[T : Eq] peek_front(
   d : Deque[T],
 ) -> T? where {
@@ -208,6 +210,7 @@ pub fn[T : Eq] peek_front(
 }
 
 ///|
+#warnings("-unused_trait_bound")
 pub fn[T : Eq] pop_front(
   d : Deque[T],
 ) -> (T, Deque[T])? where {
@@ -229,6 +232,7 @@ pub fn[T : Eq] pop_front(
 }
 
 ///|
+#warnings("-unused_trait_bound")
 pub fn[T : Eq] peek_back(
   d : Deque[T],
 ) -> T? where {
@@ -252,6 +256,7 @@ pub fn[T : Eq] peek_back(
 }
 
 ///|
+#warnings("-unused_trait_bound")
 pub fn[T : Eq] pop_back(
   d : Deque[T],
 ) -> (T, Deque[T])? where {

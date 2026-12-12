@@ -138,6 +138,8 @@ pub fn[T] push_back(
 }
 
 ///|
+// The peek and pop contracts use Eq to check the returned element.
+#warnings("-unused_trait_bound")
 pub fn[T : Eq] peek(
   q : Queue[T],
 ) -> T? where {
@@ -151,6 +153,7 @@ pub fn[T : Eq] peek(
 }
 
 ///|
+#warnings("-unused_trait_bound")
 pub fn[T : Eq] pop_front(
   q : Queue[T],
 ) -> (T, Queue[T])? where {

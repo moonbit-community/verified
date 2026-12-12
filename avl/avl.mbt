@@ -41,6 +41,8 @@ pub fn[T] empty() -> Tree[T] {
 /// returned height is computed directly from the children, so later proofs can
 /// treat `mk` as the single place where structure, ordering, and height are
 /// recombined.
+// Runtime builds omit the AVL contracts that require Compare.
+#warnings("-unused_trait_bound")
 fn[T : Compare] mk(
   l : Tree[T],
   x : T,
@@ -68,6 +70,7 @@ pub fn[T : Compare] contains(x : T, t : Tree[T]) -> Bool {
 }
 
 ///|
+#warnings("-unused_trait_bound")
 fn[T : Compare] prove_left_double_model_eq(
   l : Tree[T],
   lr : Tree[T],
@@ -94,6 +97,7 @@ fn[T : Compare] prove_left_double_model_eq(
 }
 
 ///|
+#warnings("-unused_trait_bound")
 fn[T : Compare] prove_right_double_model_eq(
   l : Tree[T],
   x : T,

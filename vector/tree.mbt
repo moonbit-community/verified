@@ -1,4 +1,6 @@
 ///|
+// Only the tree_get_post contract needs Eq.
+#warnings("-unused_trait_bound")
 fn[T : Eq] Tree::get(
   self : Tree[T],
   index : Int32,
