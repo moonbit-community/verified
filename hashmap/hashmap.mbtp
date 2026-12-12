@@ -1,0 +1,79 @@
+///|
+/// Collect all bindings for a given key without consulting path digits.
+/// In a valid map this sequence is either empty or a singleton.
+fn[V] model(t : HashMap[V], key : Int) -> Seq[V] {
+  match t {
+    Empty => Seq::empty()
+    Bucket(k, value, rest) =>
+      if k == key {
+        Seq::singleton(value).append(model(rest, key))
+      } else {
+        model(rest, key)
+      }
+    Branch(_, child, rest) => model(child, key).append(model(rest, key))
+  }
+}
+
+///|
+predicate[V] has_key(t : HashMap[V], key : Int) {
+  !(model(t, key) == Seq::empty())
+}
+
+///|
+predicate[V] get_post(t : HashMap[V], key : Int, result : Option[V]) {
+  match result {
+    None => !has_key(t, key)
+    Some(value) => model(t, key) == Seq::singleton(value)
+  }
+}
+
+///|
+predicate[V] routed(t : HashMap[V], depth : Int, digit : Int) {
+  ∀ k : Int, has_key(t, k) → slot(k, depth) == digit
+}
+
+///|
+predicate[V] excludes(t : HashMap[V], depth : Int, digit : Int) {
+  ∀ k : Int, has_key(t, k) → slot(k, depth) != digit
+}
+
+///|
+predicate[V] non_empty(t : HashMap[V]) {
+  match t {
+    Empty => false
+    Bucket(_k, _value, _rest) => true
+    Branch(_idx, _child, _rest) => true
+  }
+}
+
+///|
+predicate[V] valid(t : HashMap[V], depth : Int) {
+  0 <= depth && depth <= 6 &&
+  match t {
+    Empty => true
+    Bucket(k, _, rest) =>
+      depth == 6 && valid(rest, depth) && !has_key(rest, k)
+    Branch(idx, child, rest) =>
+      depth < 6 && 0 <= idx && idx < 32 &&
+      non_empty(child) && valid(child, depth + 1) && valid(rest, depth) &&
+      routed(child, depth, idx) && excludes(rest, depth, idx)
+  }
+}
+
+///|
+predicate[V] keeps_others(t : HashMap[V], key : Int, result : HashMap[V]) {
+  ∀ k : Int, k != key → model(result, k) == model(t, k)
+}
+
+///|
+predicate[V] inserted(
+  t : HashMap[V], key : Int, value : V, depth : Int, result : HashMap[V],
+) {
+  non_empty(result) && valid(result, depth) &&
+  model(result, key) == Seq::singleton(value) && keeps_others(t, key, result)
+}
+
+///|
+predicate[V] removed(t : HashMap[V], key : Int, depth : Int, result : HashMap[V]) {
+  valid(result, depth) && !has_key(result, key) && keeps_others(t, key, result)
+}

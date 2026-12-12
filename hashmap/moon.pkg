@@ -1,0 +1,5 @@
+import {
+  "moonbit-community/verified/libs/seq",
+}
+
+proof_enabled = true
