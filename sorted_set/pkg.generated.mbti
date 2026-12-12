@@ -1,0 +1,22 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbit-community/verified/sorted_set"
+
+// Values
+
+// Errors
+
+// Types and methods
+pub enum SortedSet[T] {
+  Empty
+  Node(SortedSet[T], T, SortedSet[T], Int32)
+}
+pub fn[T : Compare] SortedSet::contains(Self[T], T) -> Bool
+#as_free_fn
+pub fn[T : Compare] SortedSet::empty() -> Self[T]
+pub fn[T : Compare] SortedSet::insert(Self[T], T) -> Self[T]
+pub fn[T] SortedSet::length(Self[T]) -> Int32
+pub fn[T : Compare] SortedSet::remove(Self[T], T) -> Self[T]
+
+// Type aliases
+
+// Traits
