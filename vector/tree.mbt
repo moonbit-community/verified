@@ -170,7 +170,17 @@ fn[T] Tree::append_right_leaf(
       let new_branch = new_branch_left(leaf, shift)
       (
         match self {
-          Leaf(_) => Node([self, new_branch], None)
+          Leaf(elems) => {
+            // A short first leaf puts the second child before the radix boundary.
+            let len = elems.length()
+            let sizes : ReadOnlyArray[Int32]? = if len == branching_factor &&
+              delta == branching_factor {
+              None
+            } else {
+              Some([len, len + delta])
+            }
+            Node([self, new_branch], sizes)
+          }
           Node(_, Some(sizes)) => {
             let len = sizes[sizes.length() - 1]
             Node([self, new_branch], Some([len, len + delta]))

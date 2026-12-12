@@ -76,8 +76,15 @@ fn radix_subindex(index : Int32, shift : Int32) -> Int32 {
 }
 
 ///|
-fn get_branch_index(sizes : ReadOnlyArray[Int32], index : Int32) -> Int32 {
-  let lo = for lo = 0, hi = sizes.length(); LINEAR_THRESHOLD < hi - lo; {
+/// Find the first cumulative child size strictly greater than the index.
+fn get_branch_index(
+  sizes : ReadOnlyArray[Int32],
+  index : Int32,
+) -> Int32 where {
+  proof_require: search_input(sizes, index),
+  proof_ensure: result => correct_branch(sizes, index, result),
+} {
+  let lo = for lo = 0, hi = sizes.length(); lo < hi - LINEAR_THRESHOLD; {
     let mid = (lo + hi) / 2
     if sizes[mid] <= index {
       continue mid, hi
@@ -86,10 +93,21 @@ fn get_branch_index(sizes : ReadOnlyArray[Int32], index : Int32) -> Int32 {
     }
   } nobreak {
     lo
+  } where {
+    proof_invariant: scanned(sizes, index, lo),
+    proof_invariant: lo < hi,
+    proof_invariant: hi <= sizes.length(),
+    proof_yield: p => scanned(sizes, index, p),
   }
-  for lo = lo; sizes[lo] <= index; {
+  for lo = lo; lo < sizes.length() - 1; {
+    if index < sizes[lo] {
+      break lo
+    }
     continue lo + 1
   } nobreak {
     lo
+  } where {
+    proof_invariant: scanned(sizes, index, lo),
+    proof_yield: p => correct_branch(sizes, index, p),
   }
 }
