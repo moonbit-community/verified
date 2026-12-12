@@ -1,9 +1,12 @@
 ///|
+// Eq is used by the sequence postcondition.
+#warnings("-unused_trait_bound")
 fn[T : Eq] Tree::get(
   self : Tree[T],
   index : Int32,
   shift : Int32,
 ) -> T where {
+  proof_decrease: root_level(shift),
   proof_require: valid_shift(shift),
   proof_require: tree_inv(self, root_level(shift)),
   proof_require: tree_valid_index_model(self, shift, index),
@@ -11,42 +14,38 @@ fn[T : Eq] Tree::get(
 } {
   match self {
     Leaf(leaf) => leaf[index]
-    Node(_, _) => self.get_node(index, shift)
     Empty => panic()
-  }
-}
-
-///|
-// Only the tree_get_post contract needs Eq.
-#warnings("-unused_trait_bound")
-fn[T : Eq] Tree::get_node(
-  self : Tree[T],
-  index : Int32,
-  shift : Int32,
-) -> T where {
-  proof_axiomatized: true,
-  proof_require: internal_node(self),
-  proof_require: valid_shift(shift),
-  proof_require: tree_inv(self, root_level(shift)),
-  proof_require: tree_valid_index_model(self, shift, index),
-  proof_ensure: result => tree_get_post(self, shift, index, result),
-} {
-  match self {
-    Node(children, Some(sizes)) => {
-      let branch_index = get_branch_index(sizes, index)
-      let sub_index = if branch_index == 0 {
-        index
-      } else {
-        index - sizes[branch_index - 1]
+    Node(children, sizes) => {
+      proof_assert 5 <= shift
+      let (i, sub) = match sizes {
+        Some(table) => {
+          proof_assert search_input(table, index)
+          let i = get_branch_index(table, index)
+          let start = if i == 0 { 0 } else { table[i - 1] }
+          proof_assert start <= index
+          (i, index - start)
+        }
+        None => regular_slot(index, shift)
       }
-      children[branch_index].get(sub_index, shift - num_bits)
+      proof_assert 0 <= i && i < children.length()
+      proof_assert 0 <= sub
+      proof_assert @mathint.int_model(index) ==
+        offset(sizes, root_level(shift), i) + @mathint.int_model(sub)
+      proof_assert valid_child(self, root_level(shift), i)
+      let child = children[i]
+      proof_assert root_level(shift - 5) == root_level(shift) - 1
+      proof_assert tree_inv(child, root_level(shift - 5))
+      proof_assert tree_valid_index_model(child, shift - 5, sub)
+      proof_assert segment(
+        tree_model(self, root_level(shift)),
+        offset(sizes, root_level(shift), i),
+        tree_model(child, root_level(shift - 5)),
+      )
+      let value = child.get(sub, shift - 5)
+      proof_assert value ==
+        tree_model(self, root_level(shift)).get(@mathint.int_model(index))
+      value
     }
-    Node(children, None) => {
-      let branch_index = radix_indexing(index, shift)
-      let sub_index = radix_subindex(index, shift)
-      children[branch_index].get(sub_index, shift - num_bits)
-    }
-    _ => abort("Expected an internal node")
   }
 }
 
@@ -82,8 +81,7 @@ fn[T] Tree::set(
       )
     }
     Node(children, None) => {
-      let branch_index = radix_indexing(index, shift)
-      let sub_index = radix_subindex(index, shift)
+      let (branch_index, sub_index) = regular_slot(index, shift)
       Node(
         immutable_set(
           children,

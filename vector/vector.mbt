@@ -399,6 +399,15 @@ fn[T] Vector::pop_tree_only(
               (tree, shift),
             )
             let result = { tree, tail: new_tail, size: self.size - 1, shift, }
+            proof_assert result.model() ==
+              tree_model(promoted_tree, root_level(promoted_shift))
+            proof_assert result.model() ==
+              self
+              .model()
+              .sub(
+                @mathint.int_model(0),
+                self.model().length() - @mathint.int_model(1),
+              )
             proof_assert vector_inv(result)
             proof_assert pop_tree_only_post(self, result)
             result

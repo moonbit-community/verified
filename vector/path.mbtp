@@ -8,6 +8,7 @@ predicate[T] local_inv(self : Tree[T], level : Int) {
     Node(children, sizes) =>
       level > 0 && 0 < children.length() && children.length() <= 32 &&
       node_layout(readonly_tree_model(children), sizes, level) &&
+      partition(children, sizes, level, tree_model(self, level)) &&
       right_edge(self, level, children[children.length() - 1]) &&
       (children.length() == 1 →
         tree_model(self, level) == tree_model(children[0], level - 1))
@@ -52,6 +53,22 @@ predicate[T] valid_child(self : Tree[T], level : Int, i : Int) {
 
 ///|
 /// Prepending a step to each path transports the invariant to that child.
+lemma[T] child_path(
+  children : ReadOnlyArray[Tree[T]],
+  sizes : Option[ReadOnlyArray[Int]],
+  level : Int,
+  i : Int,
+  p : Path,
+) where {
+  proof_require: tree_inv(Node(children, sizes), level),
+  proof_require: 0 <= i,
+  proof_require: i < children.length(),
+  proof_ensure: check_path(children[i], level - 1, p),
+} {
+  proof_assert check_path(Node(children, sizes), level, Step(i, p))
+}
+
+///|
 lemma[T] child_invariant(
   children : ReadOnlyArray[Tree[T]],
   sizes : Option[ReadOnlyArray[Int]],
@@ -65,7 +82,6 @@ lemma[T] child_invariant(
 } {
   proof_assert check_path(Node(children, sizes), level, Step(i, Here))
   proof_assert local_inv(children[i], level - 1)
-  proof_assert ∀ p : Path, check_path(Node(children, sizes), level, Step(i, p))
   proof_assert ∀ p : Path, check_path(children[i], level - 1, p)
 }
 

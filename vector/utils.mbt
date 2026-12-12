@@ -53,30 +53,6 @@ fn[T] immutable_slice(
 }
 
 ///|
-fn shr_as_uint(x : Int32, y : Int32) -> Int32 {
-  (x.reinterpret_as_uint() >> y).reinterpret_as_int()
-}
-
-///|
-fn radix_indexing(index : Int32, shift : Int32) -> Int32 {
-  // Above the width of an index, every Int32 position lies in child zero.
-  if shift >= 32 {
-    0
-  } else {
-    shr_as_uint(index, shift) & bitmask
-  }
-}
-
-///|
-fn radix_subindex(index : Int32, shift : Int32) -> Int32 {
-  if shift >= 32 {
-    index
-  } else {
-    index & ((1 << shift) - 1)
-  }
-}
-
-///|
 /// Find the first cumulative child size strictly greater than the index.
 fn get_branch_index(
   sizes : ReadOnlyArray[Int32],

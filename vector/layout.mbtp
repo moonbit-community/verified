@@ -1,28 +1,8 @@
 ///|
-predicate[T] internal_node(tree : Tree[T]) {
-  match tree {
-    Node(_children, _sizes) => true
-    _ => false
-  }
-}
-
-///|
 predicate[T] leaf_shape(values : ReadOnlyArray[T], level : Int) {
   level == 0 &&
   @mathint.int_model(0) < @readonlyarray.model(values).length() &&
   @readonlyarray.model(values).length() <= @mathint.int_model(32)
-}
-
-///|
-/// A child of a node at level n spans at most 32^n elements.
-fn child_capacity(level : Int) -> @mathint.MathInt where {
-  proof_decrease: level,
-} {
-  if level <= 0 {
-    @mathint.int_model(1)
-  } else {
-    @mathint.int_model(32) * child_capacity(level - 1)
-  }
 }
 
 ///|
@@ -54,7 +34,8 @@ predicate[T] cached_sizes(
 
 ///|
 /// With no size table, bits of the index choose the child. Every child
-/// before the last must span its entire radix interval.
+/// before the last must span its entire radix interval. Above six levels
+/// no Int32 index can reach a second full-width slot.
 predicate[T] node_layout(
   cs : Seq[Tree[T]],
   sizes : Option[ReadOnlyArray[Int]],
@@ -63,10 +44,11 @@ predicate[T] node_layout(
   match sizes {
     Some(offsets) => cached_sizes(cs, offsets, level)
     None =>
-      ∀ i : Int, 0 <= i && @mathint.int_model(i) < cs.length() →
+      (level > 6 → cs.length() == @mathint.int_model(1)) &&
+      (∀ i : Int, 0 <= i && @mathint.int_model(i) < cs.length() →
         @mathint.int_model(0) < child_length(cs, level, i) &&
         child_length(cs, level, i) <= child_capacity(level) &&
         (@mathint.int_model(i + 1) < cs.length() →
-          child_length(cs, level, i) == child_capacity(level))
+          child_length(cs, level, i) == child_capacity(level)))
   }
 }

@@ -1,0 +1,58 @@
+///|
+/// A level above six spans every Int32 index in its first child.
+/// 32^7 is already a strict upper bound on the usable width.
+fn child_capacity(level : Int) -> @mathint.MathInt {
+  if level == 1 { @mathint.int_model(32) } else {
+    if level == 2 { @mathint.int_model(1024) } else {
+      if level == 3 { @mathint.int_model(32768) } else {
+        if level == 4 { @mathint.int_model(1048576) } else {
+          if level == 5 { @mathint.int_model(33554432) } else {
+            if level == 6 { @mathint.int_model(1073741824) } else {
+              @mathint.int_model(1073741824) * @mathint.int_model(32)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+///|
+predicate regular_slot_post(index : Int, level : Int, result : (Int, Int)) {
+  match result {
+    (i, local) =>
+      0 <= i && 0 <= local &&
+      @mathint.int_model(index) ==
+        @mathint.int_model(i) * child_capacity(level) + @mathint.int_model(local) &&
+      (level <= 6 → @mathint.int_model(local) < child_capacity(level)) &&
+      (level > 6 → i == 0)
+  }
+}
+
+///|
+fn offset(sizes : Option[ReadOnlyArray[Int]], level : Int, i : Int) -> @mathint.MathInt {
+  match sizes {
+    Some(table) => @mathint.int_model(child_start(table, i))
+    None => @mathint.int_model(i) * child_capacity(level)
+  }
+}
+
+///|
+predicate[T] segment(whole : Seq[T], start : @mathint.MathInt, part : Seq[T]) {
+  @mathint.int_model(0) <= start &&
+  start + part.length() <= whole.length() &&
+  whole.sub(start, start + part.length()) == part
+}
+
+///|
+/// Each child's sequence occupies its own interval in the flattened model.
+/// The last interval ends at the total length, even for a short last child.
+predicate[T] partition(
+  children : ReadOnlyArray[Tree[T]], sizes : Option[ReadOnlyArray[Int]],
+  level : Int, whole : Seq[T],
+) {
+  (∀ i : Int, 0 <= i && i < children.length() →
+    segment(whole, offset(sizes, level, i), tree_model(children[i], level - 1))) &&
+  whole.length() == offset(sizes, level, children.length() - 1) +
+    tree_model(children[children.length() - 1], level - 1).length()
+}
